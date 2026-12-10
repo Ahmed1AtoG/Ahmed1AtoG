@@ -1,10 +1,10 @@
 import { motion } from 'framer-motion'
 import type { ReactNode } from 'react'
-import { colorName, PALETTE } from '../lib/color'
+import { colorName, type NamedColor, PALETTE } from '../lib/color'
 import { Icon } from './Icon'
 
 export function FieldLabel({ children }: { children: ReactNode }) {
-  return <div className="mb-2 px-1 text-[13px] font-medium text-label-2 uppercase">{children}</div>
+  return <h3 className="mb-2.5 px-1 text-[15px] font-semibold">{children}</h3>
 }
 
 export function Section({ label, children }: { label: string; children: ReactNode }) {
@@ -59,7 +59,7 @@ export function Chips<T extends string>({
             aria-pressed={on}
             onClick={() => onToggle(o.value)}
             className={`press rounded-full px-3.5 py-[7px] text-[15px] font-medium transition-colors ${
-              on ? 'bg-tint text-white' : 'bg-fill text-label'
+              on ? 'bg-ink text-on-ink' : 'bg-fill text-label'
             }`}
           >
             {o.label}
@@ -71,10 +71,19 @@ export function Chips<T extends string>({
 }
 
 /** Palette swatches; selected ones get a ring and check mark. */
-export function ColorPicker({ selected, onToggle }: { selected: string[]; onToggle: (hex: string) => void }) {
+export function ColorPicker({
+  selected,
+  onToggle,
+  palette = PALETTE,
+}: {
+  selected: string[]
+  onToggle: (hex: string) => void
+  /** Limit the choice, e.g. to colors that exist in the closet */
+  palette?: NamedColor[]
+}) {
   return (
     <div className="flex flex-wrap gap-2.5">
-      {PALETTE.map((c) => {
+      {palette.map((c) => {
         const on = selected.includes(c.hex)
         const light = ['White', 'Beige', 'Yellow', 'Light Blue', 'Pink'].includes(c.name)
         return (
@@ -89,7 +98,7 @@ export function ColorPicker({ selected, onToggle }: { selected: string[]; onTogg
             style={{
               background: c.hex,
               boxShadow: on
-                ? `0 0 0 2.5px var(--bg-elevated), 0 0 0 4.5px var(--tint)`
+                ? `0 0 0 2.5px var(--bg-elevated), 0 0 0 4.5px var(--ink)`
                 : 'inset 0 0 0 0.5px rgb(0 0 0 / 0.15)',
             }}
           >
@@ -110,13 +119,13 @@ export function ColorPicker({ selected, onToggle }: { selected: string[]; onTogg
 }
 
 /** Small color dots with names, for read-only display. */
-export function ColorDots({ colors, withNames }: { colors: string[]; withNames?: boolean }) {
+export function ColorDots({ colors, withNames, small }: { colors: string[]; withNames?: boolean; small?: boolean }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+    <div className={`flex shrink-0 flex-wrap items-center gap-y-1.5 ${small ? 'gap-x-1' : 'gap-x-3'}`}>
       {colors.map((hex) => (
         <span key={hex} className="flex items-center gap-1.5">
           <span
-            className="h-3 w-3 rounded-full"
+            className={`rounded-full ${small ? 'h-2 w-2' : 'h-3 w-3'}`}
             style={{ background: hex, boxShadow: 'inset 0 0 0 0.5px rgb(0 0 0 / 0.2)' }}
           />
           {withNames && <span className="text-[15px] text-label-2">{colorName(hex)}</span>}

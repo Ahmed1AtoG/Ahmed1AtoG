@@ -15,19 +15,34 @@
   --tint: #007aff;
   --danger: #ff3b30;
   --seg-thumb: #ffffff;
+  /* Primary actions are ink, so the clothes stay the only color on screen */
+  --ink: #000000;
+  --on-ink: #ffffff;
+  /* Content layer: the porcelain plinth a garment rests on */
+  --tile: rgb(116 116 140 / 0.085);
+  --tile-shadow: rgb(40 40 60 / 0.16);
 
   /* Liquid Glass */
   --glass-bg: rgb(255 255 255 / 0.42);
-  --glass-bg-strong: rgb(255 255 255 / 0.68);
+  --glass-bg-strong: rgb(250 250 252 / 0.8);
   --glass-border: rgb(255 255 255 / 0.65);
   --glass-highlight: rgb(255 255 255 / 0.9);
   --glass-lowlight: rgb(0 0 0 / 0.04);
   --glass-shadow: 0 8px 32px rgb(0 0 0 / 0.1), 0 2px 6px rgb(0 0 0 / 0.06);
   --glass-tint: rgb(255 255 255 / 0.12);
 
-  --ambient-1: rgb(255 196 160 / 0.55);
-  --ambient-2: rgb(170 200 255 / 0.55);
-  --ambient-3: rgb(220 190 255 / 0.45);
+  /* Ambient light behind the glass. --closet-1..3 are set from the
+     closet's own dominant colors (lib/ambient.ts); these are the defaults. */
+  --closet-1: #c9d6ea;
+  --closet-2: #e6d3c4;
+  --closet-3: #d7d2e8;
+  /* Light mode lifts the closet colors toward white so they read as daylight, not alarm */
+  --ambient-lift: white;
+  --ambient-lift-amount: 55%;
+  --ambient-strength: 50%;
+  --ambient-1: color-mix(in oklab, color-mix(in oklab, var(--closet-1), var(--ambient-lift) var(--ambient-lift-amount)) var(--ambient-strength), transparent);
+  --ambient-2: color-mix(in oklab, color-mix(in oklab, var(--closet-2), var(--ambient-lift) var(--ambient-lift-amount)) var(--ambient-strength), transparent);
+  --ambient-3: color-mix(in oklab, color-mix(in oklab, var(--closet-3), var(--ambient-lift) var(--ambient-lift-amount)) calc(var(--ambient-strength) - 10%), transparent);
 
   --radius-card: 22px;
   --radius-sheet: 34px;
@@ -48,18 +63,21 @@
   --tint: #0a84ff;
   --danger: #ff453a;
   --seg-thumb: #636366;
+  --ink: #ffffff;
+  --on-ink: #000000;
+  --tile: rgb(255 255 255 / 0.07);
+  --tile-shadow: rgb(0 0 0 / 0.55);
 
   --glass-bg: rgb(40 40 44 / 0.42);
-  --glass-bg-strong: rgb(44 44 48 / 0.72);
+  --glass-bg-strong: rgb(28 28 32 / 0.82);
   --glass-border: rgb(255 255 255 / 0.14);
   --glass-highlight: rgb(255 255 255 / 0.22);
   --glass-lowlight: rgb(0 0 0 / 0.35);
   --glass-shadow: 0 8px 32px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.35);
   --glass-tint: rgb(255 255 255 / 0.04);
 
-  --ambient-1: rgb(255 120 80 / 0.22);
-  --ambient-2: rgb(60 110 255 / 0.25);
-  --ambient-3: rgb(160 80 255 / 0.2);
+  --ambient-lift-amount: 10%;
+  --ambient-strength: 24%;
 
   color-scheme: dark;
 }
@@ -75,6 +93,9 @@
   --color-fill-2: var(--fill-2);
   --color-tint: var(--tint);
   --color-danger: var(--danger);
+  --color-ink: var(--ink);
+  --color-on-ink: var(--on-ink);
+  --color-tile: var(--tile);
   --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Helvetica Neue', system-ui, sans-serif;
 }
 
@@ -103,6 +124,12 @@ button {
   color: inherit;
 }
 
+:focus-visible {
+  outline: 2.5px solid var(--tint);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
 }
 
 @layer components {
@@ -113,11 +140,32 @@ button {
   pointer-events: none;
   z-index: 0;
   background:
-    radial-gradient(40% 30% at 15% 10%, var(--ambient-1), transparent 70%),
-    radial-gradient(45% 35% at 90% 30%, var(--ambient-2), transparent 70%),
-    radial-gradient(50% 35% at 30% 95%, var(--ambient-3), transparent 70%);
+    radial-gradient(55% 32% at 10% 6%, var(--ambient-1), transparent 70%),
+    radial-gradient(45% 30% at 95% 42%, var(--ambient-2), transparent 70%),
+    radial-gradient(55% 28% at 20% 100%, var(--ambient-3), transparent 70%);
   filter: blur(20px);
+  transition: background 1.2s ease;
 }
+
+/* Content layer: a quiet plinth with a soft contact shadow under the garment.
+   No glass here: in Liquid Glass, glass belongs to controls, not content. */
+.tile {
+  position: relative;
+  background: var(--tile);
+  border-radius: 26px;
+}
+.tile-floor::after {
+  content: '';
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 7%;
+  height: 9%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--tile-shadow), transparent);
+  pointer-events: none;
+}
+
 
 /* ───────────── Liquid Glass material ─────────────
    Layers: translucent fill + backdrop blur/saturation, a bright rim
@@ -172,6 +220,15 @@ button {
   }
   .ambient {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }
 

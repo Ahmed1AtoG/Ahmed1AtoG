@@ -15,17 +15,27 @@ type Step = { kind: 'pick' } | { kind: 'processing'; file: File } | { kind: 'det
 
 const EMPTY_DRAFT = { name: '', nameTouched: false, category: null, colors: [], seasons: [], brand: '' }
 
-function BigOption({ icon, label, sub, onClick }: { icon: IconName; label: string; sub: string; onClick: () => void }) {
+/** Viewfinder corners around a garment: how to frame the shot. */
+function Viewfinder() {
+  return (
+    <div className="tile tile-floor relative mx-auto mb-5 flex h-[150px] w-[150px] items-center justify-center">
+      <svg viewBox="0 0 150 150" className="absolute inset-0 text-label-3" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden>
+        <path d="M22 44V30a8 8 0 0 1 8-8h14M106 22h14a8 8 0 0 1 8 8v14M128 106v14a8 8 0 0 1-8 8h-14M44 128H30a8 8 0 0 1-8-8v-14" />
+      </svg>
+      <Icon name="hanger" size={64} strokeWidth={1.3} className="relative z-[1] -translate-y-1" />
+    </div>
+  )
+}
+
+function ActionButton({ icon, label, onClick, primary }: { icon: IconName; label: string; onClick: () => void; primary?: boolean }) {
   return (
     <button
       onClick={onClick}
-      className="press flex flex-1 flex-col items-center gap-2 rounded-[var(--radius-card)] bg-fill px-3 py-6"
+      className={`press flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-[17px] font-semibold ${
+        primary ? 'bg-ink text-on-ink' : 'bg-fill'
+      }`}
     >
-      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-tint text-white">
-        <Icon name={icon} size={28} />
-      </span>
-      <span className="text-[17px] font-semibold">{label}</span>
-      <span className="text-[13px] text-label-2">{sub}</span>
+      <Icon name={icon} size={21} /> {label}
     </button>
   )
 }
@@ -52,7 +62,7 @@ function Processing({ file }: { file: File }) {
         <motion.span animate={{ rotate: [0, 15, -15, 0] }} transition={{ duration: 1.2, repeat: Infinity }}>
           <Icon name="wand" size={18} />
         </motion.span>
-        Lifting your piece off the background…
+        Lifting the piece off the background…
       </div>
     </div>
   )
@@ -124,7 +134,7 @@ export function AddItemSheet() {
     <Sheet
       open={addSheetOpen}
       onClose={close}
-      title={details ? 'New Item' : 'Add Item'}
+      title={details ? 'New Item' : step.kind === 'processing' ? 'Removing Background' : 'Add Item'}
       leading={details ? <SheetButton onClick={close}>Cancel</SheetButton> : undefined}
       trailing={
         details ? (
@@ -154,13 +164,17 @@ export function AddItemSheet() {
       <AnimatePresence mode="wait" initial={false}>
         {step.kind === 'pick' && (
           <motion.div key="pick" exit={{ opacity: 0 }}>
-            <div className="flex gap-3 pb-3">
-              <BigOption icon="camera" label="Camera" sub="Take a photo" onClick={() => cameraRef.current?.click()} />
-              <BigOption icon="photo" label="Library" sub="Choose a photo" onClick={() => libraryRef.current?.click()} />
+            <div className="pt-1 pb-2 text-center">
+              <Viewfinder />
+              <h3 className="mb-1 text-[20px] font-bold tracking-tight">One piece per photo</h3>
+              <p className="mx-auto mb-6 max-w-[290px] text-[15px] leading-snug text-label-2">
+                Lay it flat on a plain surface in good light. The background is removed right on your device.
+              </p>
+              <div className="space-y-2.5">
+                <ActionButton primary icon="camera" label="Take Photo" onClick={() => cameraRef.current?.click()} />
+                <ActionButton icon="photo" label="Choose from Library" onClick={() => libraryRef.current?.click()} />
+              </div>
             </div>
-            <p className="pb-1 text-center text-[13px] text-label-2">
-              Tip: lay the piece flat on a plain surface in good light.
-            </p>
           </motion.div>
         )}
 
@@ -173,7 +187,7 @@ export function AddItemSheet() {
         {details && (
           <motion.div key="details" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
             <motion.div
-              className="relative mx-auto mb-4 flex aspect-square w-full max-w-[300px] items-center justify-center overflow-hidden rounded-[var(--radius-card)] bg-fill"
+              className={`tile relative mx-auto mb-4 flex aspect-square w-full max-w-[300px] items-center justify-center overflow-hidden ${useCutout && details.cutout ? 'tile-floor' : ''}`}
               initial={{ scale: 0.92 }}
               animate={{ scale: 1 }}
               transition={{ type: 'spring', stiffness: 300, damping: 22 }}
@@ -181,7 +195,7 @@ export function AddItemSheet() {
               <ItemImage
                 blob={useCutout ? details.cutout : null}
                 fallback={details.photo}
-                className={useCutout ? 'h-[86%] w-[86%]' : 'h-full w-full'}
+                className={useCutout ? 'relative z-[1] h-[80%] w-[80%] -translate-y-[3%]' : 'h-full w-full'}
               />
             </motion.div>
 
@@ -191,7 +205,7 @@ export function AddItemSheet() {
                 <span>{details.warning}</span>
               </div>
             ) : (
-              <div className="mb-5 flex items-center justify-between rounded-[14px] bg-fill px-4 py-2.5">
+              <div className="mb-5 flex items-center justify-between rounded-[18px] bg-fill px-4 py-2.5">
                 <span className="text-[17px]">Remove Background</span>
                 <Toggle on={useCutout} onChange={setUseCutout} label="Remove background" />
               </div>

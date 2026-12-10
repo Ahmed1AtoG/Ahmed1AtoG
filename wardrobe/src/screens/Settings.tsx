@@ -34,7 +34,7 @@ export function SettingsScreen({ hidden }: { hidden: boolean }) {
         <ListRow icon="cloud" iconBg="#007aff" label="Sync" detail="Off" />
       </ListGroup>
 
-      <p className="text-center text-[13px] text-label-2">Wardrobe 0.1.0</p>
+      <p className="text-center text-[13px] text-label-2">Wardrobe 0.2.0</p>
     </Screen>
   )
 }

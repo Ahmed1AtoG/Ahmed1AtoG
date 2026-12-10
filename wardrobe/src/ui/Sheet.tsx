@@ -105,7 +105,7 @@ export function SheetButton({
       onClick={onClick}
       disabled={disabled}
       className={`press rounded-full px-3.5 py-1.5 text-[15px] font-semibold disabled:opacity-40 ${
-        prominent ? 'bg-tint text-white' : 'bg-fill'
+        prominent ? 'bg-ink text-on-ink' : 'bg-fill'
       }`}
     >
       {children}

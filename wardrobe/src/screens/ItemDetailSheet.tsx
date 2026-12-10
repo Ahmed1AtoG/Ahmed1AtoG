@@ -1,8 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
+import { useItems } from '../data/hooks'
 import { repo } from '../data/repository'
 import type { Item } from '../data/types'
 import { CATEGORY_LABEL } from '../lib/filter'
+import { defaultRows, useBuilder } from '../state/builder'
 import { useUI } from '../state/ui'
 import { ColorDots } from '../ui/Form'
 import { Icon } from '../ui/Icon'
@@ -39,7 +41,7 @@ function Editor({ item, onDone }: { item: Item; onDone: () => void }) {
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4 px-4 py-3">
+    <div className="flex items-center justify-between gap-4 px-4 py-[11px]">
       <span className="text-[17px]">{label}</span>
       <span className="text-right text-[17px] text-label-2">{children}</span>
     </div>
@@ -47,7 +49,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 export function ItemDetailSheet() {
-  const { selectedItemId, selectItem } = useUI()
+  const { selectedItemId, selectItem, setTab } = useUI()
+  const allItems = useItems()
   const item = useLiveQuery(async () => (selectedItemId ? repo.getItem(selectedItemId) : undefined), [selectedItemId])
   const usedIn = useLiveQuery(
     async () =>
@@ -72,6 +75,14 @@ export function ItemDetailSheet() {
 
   const close = () => selectItem(null)
 
+  const styleIt = () => {
+    if (!item) return
+    const builder = useBuilder.getState()
+    builder.styleWith(item, builder.rows ?? defaultRows(allItems ?? []))
+    close()
+    setTab('create')
+  }
+
   const remove = async () => {
     if (!item) return
     if (!confirmDelete) return setConfirmDelete(true)
@@ -92,12 +103,18 @@ export function ItemDetailSheet() {
           <Editor item={item} onDone={() => setEditing(false)} />
         ) : (
           <div>
-            <div className="relative mx-auto mb-4 flex aspect-square w-full max-w-[320px] items-center justify-center overflow-hidden rounded-[var(--radius-card)] bg-fill">
-              <ItemImage item={item} className={item.cutout ? 'h-[86%] w-[86%]' : 'h-full w-full'} />
+            <div
+              className={`tile mx-auto mb-4 flex aspect-square w-full max-w-[260px] items-center justify-center overflow-hidden ${item.cutout ? 'tile-floor' : ''}`}
+            >
+              <ItemImage
+                item={item}
+                className={item.cutout ? 'relative z-[1] h-[78%] w-[78%] -translate-y-[3%]' : 'h-full w-full'}
+              />
               <button
                 aria-label={item.favorite ? 'Remove from favorites' : 'Add to favorites'}
+                aria-pressed={item.favorite}
                 onClick={() => repo.updateItem(item.id, { favorite: !item.favorite })}
-                className="glass press absolute top-3 right-3 flex h-10 w-10 items-center justify-center rounded-full"
+                className="glass press absolute top-3 right-3 z-[2] flex h-10 w-10 items-center justify-center rounded-full"
               >
                 <Icon
                   name={item.favorite ? 'heartFill' : 'heart'}
@@ -108,40 +125,44 @@ export function ItemDetailSheet() {
             </div>
 
             <h2 className="text-[28px] leading-tight font-bold tracking-tight">{item.name}</h2>
-            <p className="mb-4 text-[15px] text-label-2">
-              {[item.brand, CATEGORY_LABEL[item.category].one].filter(Boolean).join(' · ')}
+            <p className="mb-5 text-[15px] text-label-2">
+              {item.brand ? `${CATEGORY_LABEL[item.category].one} by ${item.brand}` : CATEGORY_LABEL[item.category].one}
             </p>
 
-            <div className="mb-4 overflow-hidden rounded-[var(--radius-card)] bg-fill [&>*+*]:border-t [&>*+*]:border-separator">
+            <div className="mb-5 overflow-hidden rounded-[18px] bg-fill [&>*+*]:border-t [&>*+*]:border-separator">
               <Row label="Colors">
                 {item.colors.length ? (
                   <span className="inline-flex justify-end">
                     <ColorDots colors={item.colors} withNames />
                   </span>
                 ) : (
-                  '—'
+                  'None set'
                 )}
               </Row>
               <Row label="Seasons">{item.seasons.length ? item.seasons.map(cap).join(', ') : 'All year'}</Row>
-              <Row label="Used in">
-                {usedIn ?? 0} {usedIn === 1 ? 'outfit' : 'outfits'}
-              </Row>
+              <Row label="In outfits">{usedIn ? usedIn : 'Not yet'}</Row>
             </div>
 
+            <button
+              onClick={styleIt}
+              className="press mb-3 flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3.5 text-[17px] font-semibold text-on-ink"
+            >
+              <Icon name="rows" size={20} /> Style It
+            </button>
             <div className="flex gap-3">
               <button
                 onClick={() => setEditing(true)}
-                className="press flex flex-1 items-center justify-center gap-2 rounded-[14px] bg-fill py-3 text-[17px] font-semibold text-tint"
+                className="press flex flex-1 items-center justify-center gap-2 rounded-full bg-fill py-3 text-[17px] font-semibold"
               >
                 <Icon name="pencil" size={20} /> Edit
               </button>
               <button
                 onClick={remove}
-                className={`press flex flex-1 items-center justify-center gap-2 rounded-[14px] py-3 text-[17px] font-semibold transition-colors ${
+                className={`press flex flex-1 items-center justify-center gap-2 rounded-full py-3 text-[17px] font-semibold transition-colors ${
                   confirmDelete ? 'bg-danger text-white' : 'bg-fill text-danger'
                 }`}
               >
-                <Icon name="trash" size={20} /> {confirmDelete ? 'Confirm Delete' : 'Delete'}
+                <Icon name="trash" size={20} /> {confirmDelete ? 'Tap Again' : 'Delete'}
               </button>
             </div>
           </div>
