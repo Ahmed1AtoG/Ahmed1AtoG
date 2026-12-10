@@ -11,6 +11,12 @@ npm test         # unit tests
 npm run build    # production build + service worker
 ```
 
+## Deploy
+`.github/workflows/deploy-wardrobe.yml` tests, builds and publishes the app to GitHub Pages
+at `https://<owner>.github.io/<repo>/` on every push that touches `wardrobe/`. One-time setup:
+repository Settings → Pages → Source: **GitHub Actions**. The build reads `BASE_PATH` so assets,
+the service worker and the PWA scope all live under the repo path; locally it stays `/`.
+
 ## Architecture
 
 | Layer | Choice |
