@@ -7,6 +7,8 @@ export type ThemePref = 'system' | 'light' | 'dark'
 
 export interface Toast {
   text: string
+  /** Problems get a warning icon instead of a check */
+  error?: boolean
   /** Optional action button, e.g. "View" */
   action?: { label: string; run: () => void }
 }
@@ -21,6 +23,8 @@ interface UIState {
   /** Outfit shown in the outfit sheet */
   selectedOutfitId: string | null
   toast: Toast | null
+  /** When the last backup file was made, to remind the user */
+  lastBackupAt: number | null
   filter: ItemFilter
   setTab: (tab: Tab) => void
   setTheme: (theme: ThemePref) => void
@@ -29,6 +33,7 @@ interface UIState {
   selectItem: (id: string | null) => void
   selectOutfit: (id: string | null) => void
   showToast: (toast: Toast | null) => void
+  setLastBackupAt: (t: number) => void
   setFilter: (patch: Partial<ItemFilter>) => void
   resetFilter: () => void
 }
@@ -43,6 +48,7 @@ export const useUI = create<UIState>()(
       selectedItemId: null,
       selectedOutfitId: null,
       toast: null,
+      lastBackupAt: null,
       filter: EMPTY_FILTER,
       setTab: (tab) => set({ tab }),
       setTheme: (theme) => set({ theme }),
@@ -51,12 +57,13 @@ export const useUI = create<UIState>()(
       selectItem: (selectedItemId) => set({ selectedItemId }),
       selectOutfit: (selectedOutfitId) => set({ selectedOutfitId }),
       showToast: (toast) => set({ toast }),
+      setLastBackupAt: (lastBackupAt) => set({ lastBackupAt }),
       setFilter: (patch) => set((s) => ({ filter: { ...s.filter, ...patch } })),
       resetFilter: () => set((s) => ({ filter: { ...EMPTY_FILTER, query: s.filter.query, category: s.filter.category } })),
     }),
     {
       name: 'wardrobe-ui',
-      partialize: (s) => ({ tab: s.tab, theme: s.theme }),
+      partialize: (s) => ({ tab: s.tab, theme: s.theme, lastBackupAt: s.lastBackupAt }),
     },
   ),
 )

@@ -19,15 +19,20 @@ export function ToastHost() {
         {toast && (
           <motion.div
             key={toast.text}
-            role="status"
+            role={toast.error ? 'alert' : 'status'}
             initial={{ y: -40, opacity: 0, scale: 0.9 }}
             animate={{ y: 8, opacity: 1, scale: 1 }}
             exit={{ y: -40, opacity: 0, scale: 0.9 }}
             transition={{ type: 'spring', stiffness: 420, damping: 32 }}
             className="glass glass-strong pointer-events-auto mt-2 flex items-center gap-2.5 rounded-full py-2 pr-2 pl-4"
           >
-            <Icon name="check" size={18} strokeWidth={2.6} />
-            <span className="text-[15px] font-semibold">{toast.text}</span>
+            <Icon
+              name={toast.error ? 'warning' : 'check'}
+              size={18}
+              strokeWidth={toast.error ? 2 : 2.6}
+              className={toast.error ? 'shrink-0 text-[#ff9500]' : 'shrink-0'}
+            />
+            <span className="max-w-[280px] text-[15px] leading-tight font-semibold">{toast.text}</span>
             {toast.action ? (
               <button
                 onClick={() => {
