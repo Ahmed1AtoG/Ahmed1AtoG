@@ -22,8 +22,9 @@ export function Screen({ title, actions, header, children, hidden }: ScreenProps
   useMotionValueEvent(scrollY, 'change', (y) => setCollapsed(y > 44))
 
   return (
-    <div
+    <motion.div
       ref={ref}
+      layoutScroll
       className="no-scrollbar absolute inset-0 z-10 overflow-y-auto"
       style={{ display: hidden ? 'none' : undefined }}
     >
@@ -46,6 +47,6 @@ export function Screen({ title, actions, header, children, hidden }: ScreenProps
         {header}
         <div className="pb-36">{children}</div>
       </div>
-    </div>
+    </motion.div>
   )
 }

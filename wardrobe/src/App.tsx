@@ -2,6 +2,8 @@ import { useApplyTheme } from './lib/theme'
 import { AddItemSheet } from './screens/AddItemSheet'
 import { ClosetScreen } from './screens/Closet'
 import { CreateScreen } from './screens/Create'
+import { FilterSheet } from './screens/FilterSheet'
+import { ItemDetailSheet } from './screens/ItemDetailSheet'
 import { OutfitsScreen } from './screens/Outfits'
 import { SettingsScreen } from './screens/Settings'
 import { useUI } from './state/ui'
@@ -23,6 +25,8 @@ export default function App() {
       <SettingsScreen hidden={tab !== 'settings'} />
       <TabBar />
       <AddItemSheet />
+      <ItemDetailSheet />
+      <FilterSheet />
     </div>
   )
 }

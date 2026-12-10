@@ -9,6 +9,17 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      workbox: {
+        // The ML runtime (~15 MB) and model (~4.6 MB) are cached on first use, not precached
+        globIgnores: ['**/*.wasm', '**/*.onnx'],
+        runtimeCaching: [
+          {
+            urlPattern: /\.(?:wasm|onnx)$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'ml-models', expiration: { maxEntries: 6 } },
+          },
+        ],
+      },
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Wardrobe',
@@ -27,6 +38,8 @@ export default defineConfig({
       },
     }),
   ],
+  worker: { format: 'es' },
+  assetsInclude: ['**/*.onnx'],
   test: {
     environment: 'node',
   },
