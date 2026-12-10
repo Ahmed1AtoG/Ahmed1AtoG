@@ -28,7 +28,7 @@ export function TabBar() {
               onClick={() => setTab(t.id)}
               aria-current={active ? 'page' : undefined}
               className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-full py-1.5 transition-colors duration-200 ${
-                active ? 'text-tint' : 'text-label'
+                active ? 'text-ink' : 'text-label-2'
               }`}
             >
               {active && (
@@ -45,7 +45,7 @@ export function TabBar() {
               >
                 <Icon name={t.icon} size={23} />
               </motion.span>
-              <span className="relative text-[10px] font-medium tracking-tight">{t.label}</span>
+              <span className={`relative text-[10px] tracking-tight ${active ? 'font-semibold' : 'font-medium'}`}>{t.label}</span>
             </button>
           )
         })}

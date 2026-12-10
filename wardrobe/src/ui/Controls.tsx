@@ -45,7 +45,7 @@ export function SegmentedControl<T extends string>({
 export function ListGroup({ header, footer, children }: { header?: string; footer?: string; children: ReactNode }) {
   return (
     <section className="mb-7">
-      {header && <h3 className="mb-1.5 px-4 text-[13px] text-label-2 uppercase">{header}</h3>}
+      {header && <h3 className="mb-2 px-4 text-[15px] font-semibold">{header}</h3>}
       <div className="glass glass-strong overflow-hidden rounded-[var(--radius-card)] [&>*+*]:border-t [&>*+*]:border-separator">
         {children}
       </div>
@@ -120,7 +120,7 @@ export function PrimaryButton({ children, onClick, icon }: { children: ReactNode
   return (
     <button
       onClick={onClick}
-      className="press flex items-center gap-2 rounded-full bg-tint px-6 py-3 text-[17px] font-semibold text-white shadow-[0_6px_20px_color-mix(in_srgb,var(--tint)_35%,transparent)]"
+      className="press flex items-center gap-2 rounded-full bg-ink px-6 py-3 text-[17px] font-semibold text-on-ink shadow-[0_8px_24px_rgb(0_0_0/0.18)]"
     >
       {icon && <Icon name={icon} size={20} strokeWidth={2.2} />}
       {children}
