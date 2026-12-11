@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { activeProfileId, dbNameFor } from './profiles'
 import type { Item, NewItem, NewOutfit, Outfit, SyncMeta, Wear } from './types'
 
 /**
@@ -152,7 +153,7 @@ export class Repository {
     const newer = <T extends SyncMeta>(records: T[], local: (T | undefined)[]) =>
       records.filter((r, i) => {
         const l = local[i]
-        if (l && r.updatedAt <= l.updatedAt) return result.unchanged++, false
+        if (l && r.updatedAt <= l.updatedAt) return (result.unchanged++, false)
         return true
       })
     await this.db.transaction('rw', this.db.items, this.db.outfits, this.db.wears, async () => {
@@ -177,5 +178,6 @@ export class Repository {
   }
 }
 
-export const db = new WardrobeDB()
+/** The open closet's database (see profiles.ts) */
+export const db = new WardrobeDB(dbNameFor(activeProfileId()))
 export const repo = new Repository(db)

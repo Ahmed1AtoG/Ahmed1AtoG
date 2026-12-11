@@ -8,6 +8,8 @@ import { useUI } from '../state/ui'
 import { ListGroup, ListRow, SegmentedControl } from '../ui/Controls'
 import { Screen } from '../ui/Screen'
 import { ModelSettings } from './ModelSettings'
+import { ProfileSettings } from './ProfileSettings'
+import { activeProfile, markBackedUp, useProfiles } from '../data/profiles'
 
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
@@ -18,7 +20,10 @@ function listOf(parts: (string | 0)[]) {
 }
 
 export function SettingsScreen({ hidden }: { hidden: boolean }) {
-  const { theme, setTheme, showToast, lastBackupAt, setLastBackupAt } = useUI()
+  const { theme, setTheme, showToast } = useUI()
+  const { profiles, activeId } = useProfiles()
+  const profile = profiles.find((p) => p.id === activeId)!
+  const lastBackupAt = profile.lastBackupAt
   const items = useItems()
   const outfits = useOutfits()
   const storage = useStorageStatus()
@@ -29,10 +34,11 @@ export function SettingsScreen({ hidden }: { hidden: boolean }) {
     if (busy) return
     setBusy(true)
     try {
-      const text = await encodeBackup(await repo.snapshot())
-      const file = new File([text], backupFileName(), { type: 'application/json' })
+      const name = activeProfile().name
+      const text = await encodeBackup(await repo.snapshot(), Date.now(), name)
+      const file = new File([text], backupFileName(new Date(), name), { type: 'application/json' })
       if ((await shareFile(file, 'Wardrobe backup')) === 'shared') {
-        setLastBackupAt(Date.now())
+        markBackedUp(activeId)
         showToast({ text: 'Backup file created' })
       }
     } catch (err) {
@@ -75,6 +81,8 @@ export function SettingsScreen({ hidden }: { hidden: boolean }) {
 
   return (
     <Screen title="Settings" hidden={hidden}>
+      <ProfileSettings />
+
       <ListGroup header="Appearance">
         <div className="px-4 py-3">
           <SegmentedControl
@@ -98,7 +106,13 @@ export function SettingsScreen({ hidden }: { hidden: boolean }) {
         header="Backup"
         footer="Your closet is stored only on this device. Save the backup file to Files or iCloud Drive. Restoring adds what's missing and keeps newer changes."
       >
-        <ListRow icon="share" iconBg="#34c759" label="Back Up Now" detail={busy ? 'Working…' : `Last: ${last}`} onClick={backUp} />
+        <ListRow
+          icon="share"
+          iconBg="#34c759"
+          label="Back Up Now"
+          detail={busy ? 'Working…' : `Last: ${last}`}
+          onClick={backUp}
+        />
         <ListRow icon="restore" iconBg="#007aff" label="Restore from Backup" onClick={() => fileRef.current?.click()} />
       </ListGroup>
       <input
@@ -128,7 +142,7 @@ export function SettingsScreen({ hidden }: { hidden: boolean }) {
         />
       </ListGroup>
 
-      <p className="text-center text-[13px] text-label-2">Wardrobe 0.5.0</p>
+      <p className="text-center text-[13px] text-label-2">Wardrobe 0.6.0</p>
     </Screen>
   )
 }

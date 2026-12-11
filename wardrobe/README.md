@@ -71,6 +71,14 @@ Settings → **Back Up Now** writes one JSON file with every piece, outfit and p
 **Restore** merges it by `updatedAt` (newer wins, deletions included), so restoring twice is harmless.
 The app also asks the browser to keep its storage (`navigator.storage.persist()`).
 
+### Closets (profiles)
+Several closets can live on one device, for example one per person (`src/data/profiles.ts`). Each has
+its own IndexedDB database (the first keeps the original name, `wardrobe`) and its own builder and
+canvas state; theme and weather are shared. The list is in localStorage, so the right database opens
+before anything renders, and switching reloads the app into the other closet. Backups carry the
+closet's name and are named after it. **Open Backup as New Closet** restores a file into a closet of
+its own instead of merging it.
+
 ### Background removal
 `src/lib/bg/` runs **IS-Net general-use** (DIS, Apache-2.0) with **ONNX Runtime Web** (MIT) in a Web
 Worker, fully on-device. The weights are stored as per-channel int8 and dequantized on load: 47 MB

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { activeProfileId, storageSuffix } from '../data/profiles'
 import type { Category, Item } from '../data/types'
 
 /** Rows stack top to bottom the way pieces sit on a body. */
@@ -63,6 +64,6 @@ export const useBuilder = create<BuilderState>()(
           return { rows: byBody([...new Set(items.map((i) => i.category))]), picks, locked: [] }
         }),
     }),
-    { name: 'wardrobe-builder' },
+    { name: 'wardrobe-builder' + storageSuffix(activeProfileId()) },
   ),
 )

@@ -1,3 +1,4 @@
+import { useProfiles } from '../data/profiles'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useMemo } from 'react'
 import { useItems } from '../data/hooks'
@@ -12,6 +13,8 @@ import { Screen } from '../ui/Screen'
 const pieces = (n: number) => `${n} ${n === 1 ? 'piece' : 'pieces'}`
 
 export function ClosetScreen({ hidden }: { hidden: boolean }) {
+  // With more than one closet on the device, say whose this is
+  const { profiles, activeId } = useProfiles()
   const items = useItems()
   const { setAddSheetOpen, filter, setFilter, setFilterSheetOpen, selectItem, resetFilter } = useUI()
   const shown = useMemo(() => (items ? applyFilter(items, filter) : []), [items, filter])
@@ -78,7 +81,7 @@ export function ClosetScreen({ hidden }: { hidden: boolean }) {
 
   return (
     <Screen
-      title="Closet"
+      title={profiles.length > 1 ? (profiles.find((p) => p.id === activeId)?.name ?? 'Closet') : 'Closet'}
       subtitle={hasItems ? (narrowed ? `${shown.length} of ${pieces(items.length)}` : pieces(items.length)) : undefined}
       header={header}
       hidden={hidden}

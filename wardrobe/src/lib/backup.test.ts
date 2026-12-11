@@ -74,3 +74,16 @@ describe('backup', () => {
     expect(backupFileName(new Date('2026-12-10T12:00:00Z'))).toBe('wardrobe-backup-2026-12-10.json')
   })
 })
+
+describe('closets', () => {
+  it('names the file after the closet and carries its name', async () => {
+    const d = new Date('2026-12-11T10:00:00Z')
+    expect(backupFileName(d)).toBe('wardrobe-backup-2026-12-11.json')
+    expect(backupFileName(d, 'My Closet')).toBe('wardrobe-backup-2026-12-11.json')
+    expect(backupFileName(d, 'Sara’s Closet')).toBe('wardrobe-sara-s-closet-2026-12-11.json')
+    expect(backupFileName(d, 'أحمد')).toBe('wardrobe-أحمد-2026-12-11.json')
+    const text = await encodeBackup({ items: [], outfits: [] }, 1, 'Sara')
+    expect(decodeBackup(text).profile).toBe('Sara')
+    expect(decodeBackup('{"app":"wardrobe","version":1,"exportedAt":1,"items":[],"outfits":[]}').profile).toBeNull()
+  })
+})
