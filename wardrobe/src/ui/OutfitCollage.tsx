@@ -1,12 +1,31 @@
-import type { Item } from '../data/types'
+import type { CanvasLayer, Item } from '../data/types'
 import { flatLay } from '../lib/flatlay'
+import { useAspects } from '../lib/useAspects'
 import { ItemImage } from './ItemImage'
+import { LayersView } from './LayerView'
 
-/** Live flat-lay of an outfit's pieces in a 4:5 frame. */
-export function OutfitCollage({ items, className = '' }: { items: Item[]; className?: string }) {
-  const slots = flatLay(items)
+/**
+ * An outfit in a 4:5 frame: the hand-made arrangement for canvas outfits,
+ * otherwise a flat-lay of the pieces.
+ */
+export function OutfitCollage({
+  items,
+  layers,
+  className = '',
+}: {
+  items: Item[]
+  layers?: CanvasLayer[]
+  className?: string
+}) {
+  const { aspects, ready } = useAspects(items)
+  const live = layers?.filter((l) => items.some((i) => i.id === l.itemId))
+  if (live?.length) return <LayersView layers={live} items={items} />
+  // Sizes depend on each photo's shape, so wait for them rather than jump
+  const slots = flatLay(items, aspects)
   return (
-    <div className={`relative aspect-[4/5] w-full ${className}`}>
+    <div
+      className={`relative aspect-[4/5] w-full transition-opacity duration-200 ${ready ? 'opacity-100' : 'opacity-0'} ${className}`}
+    >
       {slots.map((s) => {
         const item = items.find((i) => i.id === s.itemId)!
         return (

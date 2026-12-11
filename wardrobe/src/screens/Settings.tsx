@@ -2,31 +2,13 @@ import { useRef, useState } from 'react'
 import { useItems, useOutfits } from '../data/hooks'
 import { repo } from '../data/repository'
 import { BackupError, backupFileName, decodeBackup, encodeBackup } from '../lib/backup'
+import { shareFile } from '../lib/share'
 import { useStorageStatus } from '../lib/storage'
 import { useUI } from '../state/ui'
 import { ListGroup, ListRow, SegmentedControl } from '../ui/Controls'
 import { Screen } from '../ui/Screen'
 
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
-
-/** Hands the file to the share sheet (Save to Files, AirDrop, Mail) where there is one, else downloads it. */
-async function saveFile(text: string, name: string): Promise<'saved' | 'cancelled'> {
-  const file = new File([text], name, { type: 'application/json' })
-  if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], title: 'Wardrobe backup' })
-      return 'saved'
-    } catch (err) {
-      if ((err as Error).name === 'AbortError') return 'cancelled'
-      // Share sheet unavailable for this file: fall back to a download
-    }
-  }
-  const url = URL.createObjectURL(file)
-  const a = Object.assign(document.createElement('a'), { href: url, download: name })
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
-  return 'saved'
-}
 
 export function SettingsScreen({ hidden }: { hidden: boolean }) {
   const { theme, setTheme, showToast, lastBackupAt, setLastBackupAt } = useUI()
@@ -41,7 +23,8 @@ export function SettingsScreen({ hidden }: { hidden: boolean }) {
     setBusy(true)
     try {
       const text = await encodeBackup(await repo.snapshot())
-      if ((await saveFile(text, backupFileName())) === 'saved') {
+      const file = new File([text], backupFileName(), { type: 'application/json' })
+      if ((await shareFile(file, 'Wardrobe backup')) === 'shared') {
         setLastBackupAt(Date.now())
         showToast({ text: 'Backup file created' })
       }
