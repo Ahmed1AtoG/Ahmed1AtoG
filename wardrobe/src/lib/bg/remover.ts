@@ -16,6 +16,10 @@ export interface BackgroundRemover {
   /** Start downloading/compiling the model ahead of time. */
   warmup(): Promise<void>
   segment(image: CanvasImageSource): Promise<Segmentation>
+  /** Download the model ahead of time (for offline use) without loading it */
+  download(): Promise<void>
+  /** Whether the model is already saved on this device */
+  isDownloaded(): Promise<boolean>
   /** Model download progress (0–1) while the large model is fetched the first time. Returns an unsubscribe. */
   onProgress(listener: (progress: number) => void): () => void
 }
@@ -33,6 +37,8 @@ export function toInputTensor(rgba: Uint8ClampedArray, model: ModelName): Float3
   }
   return out
 }
+
+const DOWNLOADED_KEY = 'wardrobe-model-downloaded'
 
 type Request = WorkerRequest extends infer R ? (R extends WorkerRequest ? Omit<R, 'id'> : never) : never
 type Result = Extract<WorkerResponse, { ok: boolean }>
@@ -68,6 +74,24 @@ class WorkerRemover implements BackgroundRemover {
   onProgress(listener: (p: number) => void) {
     this.listeners.add(listener)
     return () => void this.listeners.delete(listener)
+  }
+
+  async download() {
+    const r = await this.call({ type: 'download', model: 'isnet' })
+    if (!r.ok) throw new Error(r.error)
+    localStorage.setItem(DOWNLOADED_KEY, String(Date.now()))
+  }
+
+  async isDownloaded() {
+    // The service worker's cache is the truth: the browser may have cleared it
+    if ('caches' in window && navigator.serviceWorker?.controller) {
+      for (const name of await caches.keys()) {
+        const keys = await (await caches.open(name)).keys()
+        if (keys.some((k) => k.url.includes('isnet-general'))) return true
+      }
+      return false
+    }
+    return localStorage.getItem(DOWNLOADED_KEY) !== null
   }
 
   async warmup() {

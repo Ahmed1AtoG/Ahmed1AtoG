@@ -14,7 +14,9 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       workbox: {
-        // The ML runtime (~15 MB) and model (~4.6 MB) are cached on first use, not precached
+        // The ML runtime (15–29 MB) and models (4.6 and 47 MB) are cached on first use, not precached.
+        // The runtime's small .mjs loaders are precached, or background removal fails offline.
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,webmanifest}'],
         globIgnores: ['**/*.wasm', '**/*.onnx'],
         runtimeCaching: [
           {

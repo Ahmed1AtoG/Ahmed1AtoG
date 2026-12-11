@@ -7,6 +7,7 @@ import { useStorageStatus } from '../lib/storage'
 import { useUI } from '../state/ui'
 import { ListGroup, ListRow, SegmentedControl } from '../ui/Controls'
 import { Screen } from '../ui/Screen'
+import { ModelSettings } from './ModelSettings'
 
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
@@ -109,6 +110,8 @@ export function SettingsScreen({ hidden }: { hidden: boolean }) {
         onChange={(e) => restore(e.target.files?.[0])}
       />
 
+      <ModelSettings />
+
       <ListGroup
         header="Storage"
         footer={
@@ -125,7 +128,7 @@ export function SettingsScreen({ hidden }: { hidden: boolean }) {
         />
       </ListGroup>
 
-      <p className="text-center text-[13px] text-label-2">Wardrobe 0.4.0</p>
+      <p className="text-center text-[13px] text-label-2">Wardrobe 0.5.0</p>
     </Screen>
   )
 }
