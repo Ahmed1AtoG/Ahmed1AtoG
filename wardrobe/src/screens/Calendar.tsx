@@ -160,7 +160,6 @@ export function CalendarScreen({ hidden }: { hidden: boolean }) {
       <button
         onClick={() => openDay(today)}
         className="press tile mb-5 flex w-full items-center gap-4 p-3 text-left"
-        aria-label={todayWear ? "Today's outfit" : "Log today's outfit"}
       >
         <div className="w-[84px] shrink-0">
           {todayPieces.length ? (
@@ -219,7 +218,7 @@ export function CalendarScreen({ hidden }: { hidden: boolean }) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           className="grid grid-cols-7 gap-1"
-          role="grid"
+          role="group"
           aria-label={monthName}
         >
           {weeks

@@ -49,5 +49,7 @@ export default defineConfig({
   assetsInclude: ['**/*.onnx'],
   test: {
     environment: 'node',
+    // Browser tests live in e2e/ and run with Playwright
+    include: ['src/**/*.test.ts'],
   },
 })

@@ -40,10 +40,33 @@ jobs:
         with:
           path: wardrobe/dist
 
+  # The app driven like a user, on an iPhone-sized screen, plus an accessibility audit
+  e2e:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: wardrobe
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: wardrobe/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: wardrobe/test-results
+          retention-days: 7
+
   # Only the default branch may publish (the github-pages environment allows nothing else);
   # other branches just build and test
   deploy:
-    needs: build
+    needs: [build, e2e]
     if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     environment:
