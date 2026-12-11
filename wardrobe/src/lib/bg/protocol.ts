@@ -16,6 +16,8 @@ export const MODELS: Record<ModelName, { size: number; mean: number[]; std: numb
 
 export type WorkerRequest =
   | { id: number; type: 'warmup'; model: ModelName }
+  /** Fetch the model and runtime so they're cached for offline use, without loading them */
+  | { id: number; type: 'download'; model: ModelName }
   | { id: number; type: 'segment'; model: ModelName; input: Float32Array }
 
 export type WorkerResponse =

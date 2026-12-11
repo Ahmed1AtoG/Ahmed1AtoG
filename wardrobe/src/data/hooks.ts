@@ -6,6 +6,7 @@ import type { Item } from './types'
 /** Live-updating lists: re-render automatically whenever the DB changes. */
 export const useItems = () => useLiveQuery(() => repo.listItems(), [])
 export const useOutfits = () => useLiveQuery(() => repo.listOutfits(), [])
+export const useWears = () => useLiveQuery(() => repo.listWears(), [])
 
 /** Outfits with their live pieces; pieces deleted from the closet drop out. */
 export function useOutfitPieces() {

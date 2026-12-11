@@ -57,6 +57,7 @@ export function ListGroup({ header, footer, children }: { header?: string; foote
 export function ListRow({
   icon,
   iconBg = 'var(--tint)',
+  avatar,
   label,
   detail,
   onClick,
@@ -64,6 +65,8 @@ export function ListRow({
 }: {
   icon?: IconName
   iconBg?: string
+  /** In place of the icon, e.g. a profile's initial */
+  avatar?: ReactNode
   label: string
   detail?: string
   onClick?: () => void
@@ -72,6 +75,7 @@ export function ListRow({
   const Tag = onClick ? 'button' : 'div'
   return (
     <Tag onClick={onClick} className="flex w-full items-center gap-3 px-4 py-[11px] text-left active:bg-fill">
+      {avatar}
       {icon && (
         <span
           className="flex h-[29px] w-[29px] shrink-0 items-center justify-center rounded-[7px] text-white"
@@ -116,7 +120,15 @@ export function EmptyState({
   )
 }
 
-export function PrimaryButton({ children, onClick, icon }: { children: ReactNode; onClick?: () => void; icon?: IconName }) {
+export function PrimaryButton({
+  children,
+  onClick,
+  icon,
+}: {
+  children: ReactNode
+  onClick?: () => void
+  icon?: IconName
+}) {
   return (
     <button
       onClick={onClick}

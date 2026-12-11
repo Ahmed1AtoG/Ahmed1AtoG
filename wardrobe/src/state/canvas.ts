@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { CanvasLayer, Category } from '../data/types'
+import { activeProfileId, storageSuffix } from '../data/profiles'
 import { newLayer, normalizeZ, restack } from '../lib/canvas'
 
 const HISTORY = 40
@@ -62,7 +63,8 @@ export const useCanvas = create<CanvasState>()(
             }
           }),
         clear: () => change([], { selectedId: null, editingOutfitId: null }),
-        load: (layers, editingOutfitId) => set({ layers: normalizeZ(layers), editingOutfitId, selectedId: null, past: [] }),
+        load: (layers, editingOutfitId) =>
+          set({ layers: normalizeZ(layers), editingOutfitId, selectedId: null, past: [] }),
         prune: (live) => {
           const { layers } = get()
           if (layers.every((l) => live.has(l.itemId))) return
@@ -71,7 +73,7 @@ export const useCanvas = create<CanvasState>()(
       }
     },
     {
-      name: 'wardrobe-canvas',
+      name: 'wardrobe-canvas' + storageSuffix(activeProfileId()),
       partialize: (s) => ({ layers: s.layers, editingOutfitId: s.editingOutfitId }),
     },
   ),

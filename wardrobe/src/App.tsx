@@ -2,8 +2,10 @@ import { useItems } from './data/hooks'
 import { useClosetAmbient } from './lib/ambient'
 import { useApplyTheme } from './lib/theme'
 import { AddItemSheet } from './screens/AddItemSheet'
+import { CalendarScreen } from './screens/Calendar'
 import { ClosetScreen } from './screens/Closet'
 import { CreateScreen } from './screens/Create'
+import { DaySheet } from './screens/DaySheet'
 import { FilterSheet } from './screens/FilterSheet'
 import { ItemDetailSheet } from './screens/ItemDetailSheet'
 import { OutfitDetailSheet } from './screens/OutfitDetailSheet'
@@ -27,12 +29,14 @@ export default function App() {
       <ClosetScreen hidden={tab !== 'closet'} />
       <OutfitsScreen hidden={tab !== 'outfits'} />
       <CreateScreen hidden={tab !== 'create'} />
+      <CalendarScreen hidden={tab !== 'calendar'} />
       <SettingsScreen hidden={tab !== 'settings'} />
       <TabBar />
       <AddItemSheet />
       <ItemDetailSheet />
       <FilterSheet />
       <OutfitDetailSheet />
+      <DaySheet />
       <ToastHost />
     </div>
   )

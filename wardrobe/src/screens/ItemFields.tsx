@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CATEGORIES, type Category, type Item, type Season, SEASONS } from '../data/types'
 import { CATEGORY_LABEL, suggestName } from '../lib/filter'
+import { parsePrice } from '../lib/price'
 import { Chips, ColorPicker, Section, TextField } from '../ui/Form'
 
 export interface ItemDraft {
@@ -11,6 +12,8 @@ export interface ItemDraft {
   colors: string[]
   seasons: Season[]
   brand: string
+  /** As typed; see parsePrice */
+  price: string
 }
 
 export function draftFromItem(item: Item): ItemDraft {
@@ -21,6 +24,7 @@ export function draftFromItem(item: Item): ItemDraft {
     colors: item.colors,
     seasons: item.seasons,
     brand: item.brand ?? '',
+    price: item.price != null ? String(item.price) : '',
   }
 }
 
@@ -75,8 +79,19 @@ export function ItemFields({ draft, update }: { draft: ItemDraft; update: (p: Pa
       <Section label="Brand">
         <TextField label="Brand" value={draft.brand} placeholder="Optional" onChange={(brand) => update({ brand })} />
       </Section>
+
+      <Section label="Price">
+        <TextField
+          label="Price"
+          inputMode="decimal"
+          value={draft.price}
+          placeholder="Optional, for cost per wear"
+          onChange={(price) => update({ price })}
+        />
+      </Section>
     </div>
   )
 }
 
-export const draftIsValid = (d: ItemDraft) => d.category !== null && d.name.trim().length > 0
+export const draftIsValid = (d: ItemDraft) =>
+  d.category !== null && d.name.trim().length > 0 && (d.price.trim() === '' || parsePrice(d.price) !== null)

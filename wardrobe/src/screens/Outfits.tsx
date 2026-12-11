@@ -15,7 +15,6 @@ function OutfitCard({ outfit, pieces, onOpen }: { outfit: Outfit; pieces: Item[]
       exit={{ opacity: 0, scale: 0.94 }}
       transition={{ type: 'spring', stiffness: 400, damping: 34 }}
       onClick={onOpen}
-      aria-label={outfit.name}
       className="press flex flex-col text-left"
     >
       <div className="tile w-full p-2.5">

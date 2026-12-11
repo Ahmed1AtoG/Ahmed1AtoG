@@ -71,6 +71,14 @@ Settings → **Back Up Now** writes one JSON file with every piece, outfit and p
 **Restore** merges it by `updatedAt` (newer wins, deletions included), so restoring twice is harmless.
 The app also asks the browser to keep its storage (`navigator.storage.persist()`).
 
+### Closets (profiles)
+Several closets can live on one device, for example one per person (`src/data/profiles.ts`). Each has
+its own IndexedDB database (the first keeps the original name, `wardrobe`) and its own builder and
+canvas state; theme and weather are shared. The list is in localStorage, so the right database opens
+before anything renders, and switching reloads the app into the other closet. Backups carry the
+closet's name and are named after it. **Open Backup as New Closet** restores a file into a closet of
+its own instead of merging it.
+
 ### Background removal
 `src/lib/bg/` runs **IS-Net general-use** (DIS, Apache-2.0) with **ONNX Runtime Web** (MIT) in a Web
 Worker, fully on-device. The weights are stored as per-channel int8 and dequantized on load: 47 MB
@@ -85,10 +93,33 @@ snapped to a fashion palette. Images that are already cut out (iPhone's **Copy S
 **Paste Cutout**, or a transparent PNG) skip the model and keep their own edges.
 The model and runtime are cached by the service worker on first use, with a progress bar while they download.
 
+Already-cut-out pieces can be fixed by hand (`src/screens/CutoutEditor.tsx`): Erase and Restore
+brushes, pinch to zoom, undo, and Redo Cutout. New items store `cutoutBox`, where the cutout sits in
+the photo, so Restore can bring back the original pixels; older items are cut again when touched up.
+Settings → Background Removal downloads the model ahead of time, so adding pieces works offline.
+
+### Calendar and stats
+The Calendar tab logs what was worn each day (`Wear` records, one per date, in their own table and in
+backups). `src/lib/stats.ts` works out most worn, not worn lately and cost per wear (items can have a
+price). Outfits have **Wore It Today**.
+
+### Weather
+Mix & Match can dress for today's forecast from [Open-Meteo](https://open-meteo.com) (no account or
+key). The location is rounded to about 1 km before it's sent (`src/lib/weather.ts`). The day's feel
+picks a band (hot, warm, mild, cold); pieces whose seasons don't suit it are skipped, and a layer is
+added when it's cool or likely to rain. Pieces with no seasons count as all-year.
+
+## Tests
+- `npm test`: unit tests (Vitest) for the data layer, backup, layouts, stats, weather and brushes.
+- `npm run e2e`: Playwright drives the production build on an iPhone-sized screen. It covers adding
+  a piece from a photo with the real model, touch-up, editing, Mix & Match, Canvas, the calendar,
+  weather (with a mocked forecast), and backup and restore. It also runs a WCAG 2.1 AA audit (axe)
+  of every tab and sheet in light and dark mode. CI runs both before deploying.
+
 ## Roadmap
 - [x] **Phase 0:** design system, app shell, tab bar, sheets, themes, data layer
 - [x] **Phase 1:** closet catalog + add flow (on-device background removal, color extraction, filters)
 - [x] **Phase 2:** Mix & Match rows builder + outfit gallery (plus a design pass on Phase 1 screens)
 - [x] **Phase 3:** canvas builder (gestures, image export), true-size flat-lays, stronger background removal
-- [ ] **Phase 4:** polish: ~~backup export/import~~ (done), accessibility, end-to-end tests
-- [ ] **Phase 5:** accounts + cloud sync, AI tagging, calendar and statistics
+- [x] **Phase 4:** backup and restore, cutout touch-up, calendar and stats, weather, accessibility, end-to-end tests
+- [ ] **Phase 5:** accounts + cloud sync, AI tagging

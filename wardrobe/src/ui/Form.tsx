@@ -21,15 +21,18 @@ export function TextField({
   onChange,
   placeholder,
   label,
+  inputMode,
 }: {
   value: string
   onChange: (v: string) => void
   placeholder?: string
   label: string
+  inputMode?: 'text' | 'decimal'
 }) {
   return (
     <input
       aria-label={label}
+      inputMode={inputMode}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}

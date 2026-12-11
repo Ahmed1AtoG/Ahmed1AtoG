@@ -8,9 +8,11 @@ import { CATEGORY_LABEL } from '../lib/filter'
 import { LAID_WIDTH } from '../lib/flatlay'
 import { sameSet, shufflePicks, suggestOutfitName } from '../lib/outfit'
 import { imageFileName, shareFile } from '../lib/share'
+import { bandFor, dayFeel, dressForWeather, rainLikely, weatherRows } from '../lib/weather'
 import { defaultRows, ROW_ORDER, useBuilder } from '../state/builder'
 import { useCanvas } from '../state/canvas'
 import { useUI } from '../state/ui'
+import { useWeather } from '../state/weather'
 import { EmptyState, PrimaryButton, SegmentedControl } from '../ui/Controls'
 import { Section, TextField, Toggle } from '../ui/Form'
 import { Icon, type IconName } from '../ui/Icon'
@@ -18,6 +20,7 @@ import { OutfitCollage } from '../ui/OutfitCollage'
 import { Screen } from '../ui/Screen'
 import { Sheet, SheetButton } from '../ui/Sheet'
 import { SwipeRow } from '../ui/SwipeRow'
+import { WeatherBar } from '../ui/WeatherBar'
 import { CanvasPanel } from './CanvasPanel'
 
 /** Everything the builder shows, derived from the closet and the persisted builder state. */
@@ -35,12 +38,26 @@ function useMixMatch(items: Item[]) {
   if (!active.length) active = defaultRows(items)
   const selection = active.map((c) => options[c]!.find((i) => i.id === picks[c]) ?? options[c]![0])
 
-  const shuffle = () => {
-    const current = Object.fromEntries(active.map((c, i) => [c, selection[i].id]))
-    setPicks(shufflePicks(active, options, current, locked))
+  // With the weather on, every shuffle sticks to pieces that suit today
+  const weather = useWeather((s) => (s.enabled && s.status === 'ready' ? s.weather : null))
+  const band = weather ? bandFor(dayFeel(weather)) : null
+  const current = Object.fromEntries(active.map((c, i) => [c, selection[i].id]))
+
+  const shuffle = () =>
+    setPicks(
+      band ? dressForWeather(active, options, current, locked, band) : shufflePicks(active, options, current, locked),
+    )
+
+  /** Rows for the weather (a layer when it's cool or wet), then a weather shuffle */
+  const dress = () => {
+    if (!weather || !band) return
+    const rows = weatherRows(active, band, rainLikely(weather), (c) => present.includes(c))
+    setRows(rows)
+    const cur = Object.fromEntries(rows.map((c) => [c, current[c] ?? options[c]![0].id]))
+    setPicks(dressForWeather(rows, options, cur, locked, band))
   }
 
-  return { options, present, active, selection, locked, pick, setRows, toggleLock, shuffle }
+  return { options, present, active, selection, locked, pick, setRows, toggleLock, shuffle, dress }
 }
 
 /**
@@ -215,12 +232,18 @@ export function CreateScreen({ hidden }: { hidden: boolean }) {
   const [canvasSaveOpen, setCanvasSaveOpen] = useState(false)
   const items = useItems()
   const outfits = useOutfits()
-  const { selectItem, setAddSheetOpen, createMode: mode, setCreateMode: setMode, showToast, setTab, selectOutfit } = useUI()
+  const {
+    selectItem,
+    setAddSheetOpen,
+    createMode: mode,
+    setCreateMode: setMode,
+    showToast,
+    setTab,
+    selectOutfit,
+  } = useUI()
   const canvas = useCanvas()
   const editing = outfits?.find((o) => o.id === canvas.editingOutfitId) ?? null
-  const canvasPieces = canvas.layers
-    .map((l) => items?.find((i) => i.id === l.itemId))
-    .filter((i): i is Item => !!i)
+  const canvasPieces = canvas.layers.map((l) => items?.find((i) => i.id === l.itemId)).filter((i): i is Item => !!i)
   const mm = useMixMatch(items ?? [])
   const ready = !!items && items.length > 0 && mm.active.length > 0
   const rowsRef = useRef<HTMLDivElement>(null)
@@ -230,7 +253,8 @@ export function CreateScreen({ hidden }: { hidden: boolean }) {
 
   const shareCanvas = async () => {
     const blob = await renderLayers(canvasPieces, canvas.layers, { width: 1080, background: SHARE_BACKGROUND })
-    if (blob) await shareFile(new File([blob], imageFileName(editing?.name ?? 'outfit'), { type: 'image/png' }), 'Outfit')
+    if (blob)
+      await shareFile(new File([blob], imageFileName(editing?.name ?? 'outfit'), { type: 'image/png' }), 'Outfit')
   }
 
   const saveCanvas = async () => {
@@ -269,22 +293,25 @@ export function CreateScreen({ hidden }: { hidden: boolean }) {
     </>
   )
 
-  const actions = mode === 'canvas' ? canvasActions : ready && (
-    <>
-      <ToolButton icon="rows" label="Edit rows" onClick={() => setRowsOpen(true)} />
-      <ToolButton icon="shuffle" label="Shuffle" onClick={mm.shuffle} />
-      <button
-        onClick={() => setSaveOpen(true)}
-        disabled={saved}
-        className={`press flex h-9 items-center gap-1.5 rounded-full px-4 text-[15px] font-semibold ${
-          saved ? 'glass text-label-2' : 'bg-ink text-on-ink'
-        }`}
-      >
-        {saved && <Icon name="check" size={16} strokeWidth={2.6} />}
-        {saved ? 'Saved' : 'Save'}
-      </button>
-    </>
-  )
+  const actions =
+    mode === 'canvas'
+      ? canvasActions
+      : ready && (
+          <>
+            <ToolButton icon="rows" label="Edit rows" onClick={() => setRowsOpen(true)} />
+            <ToolButton icon="shuffle" label="Shuffle" onClick={mm.shuffle} />
+            <button
+              onClick={() => setSaveOpen(true)}
+              disabled={saved}
+              className={`press flex h-9 items-center gap-1.5 rounded-full px-4 text-[15px] font-semibold ${
+                saved ? 'glass text-label-2' : 'bg-ink text-on-ink'
+              }`}
+            >
+              {saved && <Icon name="check" size={16} strokeWidth={2.6} />}
+              {saved ? 'Saved' : 'Save'}
+            </button>
+          </>
+        )
 
   return (
     <>
@@ -319,25 +346,28 @@ export function CreateScreen({ hidden }: { hidden: boolean }) {
                 />
               )}
               {ready && (
-                <div ref={rowsRef} className="space-y-2">
-                  {mm.active.map((c, i) => (
-                    <SwipeRow
-                      key={c}
-                      label={CATEGORY_LABEL[c].many}
-                      items={mm.options[c]!}
-                      selectedId={mm.selection[i].id}
-                      onSelect={(id) => mm.pick(c, id)}
-                      onOpen={selectItem}
-                      size={size}
-                      locked={mm.locked.includes(c)}
-                      onToggleLock={() => mm.toggleLock(c)}
-                      widthScale={LAID_WIDTH[c]}
-                    />
-                  ))}
-                  <p className="pt-2 text-center text-[13px] text-label-2">
-                    Swipe to change a piece. Locked rows stay put on shuffle.
-                  </p>
-                </div>
+                <>
+                  <WeatherBar onDress={mm.dress} />
+                  <div ref={rowsRef} className="space-y-2">
+                    {mm.active.map((c, i) => (
+                      <SwipeRow
+                        key={c}
+                        label={CATEGORY_LABEL[c].many}
+                        items={mm.options[c]!}
+                        selectedId={mm.selection[i].id}
+                        onSelect={(id) => mm.pick(c, id)}
+                        onOpen={selectItem}
+                        size={size}
+                        locked={mm.locked.includes(c)}
+                        onToggleLock={() => mm.toggleLock(c)}
+                        widthScale={LAID_WIDTH[c]}
+                      />
+                    ))}
+                    <p className="pt-2 text-center text-[13px] text-label-2">
+                      Swipe to change a piece. Locked rows stay put on shuffle.
+                    </p>
+                  </div>
+                </>
               )}
             </motion.div>
           ) : (

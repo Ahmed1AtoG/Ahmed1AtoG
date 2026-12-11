@@ -78,3 +78,19 @@ describe('Repository', () => {
     expect((await repo.pendingChanges()).items).toHaveLength(1)
   })
 })
+
+describe('calendar', () => {
+  it('keeps one record per day: logging again replaces it', async () => {
+    const repo = new Repository(new WardrobeDB(`test-${crypto.randomUUID()}`))
+    await repo.logWear('2026-12-01', ['a'])
+    await repo.logWear('2026-12-01', ['b', 'c'], 'o1')
+    await repo.logWear('2026-12-02', ['a'])
+    const wears = await repo.listWears()
+    expect(wears.map((w) => [w.date, w.itemIds, w.outfitId])).toEqual([
+      ['2026-12-01', ['b', 'c'], 'o1'],
+      ['2026-12-02', ['a'], null],
+    ])
+    await repo.deleteWear(wears[0].id)
+    expect((await repo.listWears()).map((w) => w.date)).toEqual(['2026-12-02'])
+  })
+})

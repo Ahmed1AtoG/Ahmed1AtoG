@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useOutfitPieces } from '../data/hooks'
+import { useOutfitPieces, useWears } from '../data/hooks'
 import { repo } from '../data/repository'
 import type { Item, Outfit } from '../data/types'
 import { layersForOutfit, renderLayers, SHARE_BACKGROUND } from '../lib/collage'
 import { imageFileName, shareFile } from '../lib/share'
+import { useToday } from '../lib/useToday'
 import { useBuilder } from '../state/builder'
 import { useCanvas } from '../state/canvas'
 import { useUI } from '../state/ui'
@@ -33,6 +34,8 @@ function OutfitBody({
   const isCanvas = outfit.mode === 'canvas'
   const [sharing, setSharing] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const wears = useWears()
+  const today = useToday()
 
   useEffect(() => {
     if (!confirmDelete) return
@@ -60,6 +63,18 @@ function OutfitBody({
     setCreateMode('canvas')
     close()
     setTab('create')
+  }
+
+  const wornToday = !!wears?.some(
+    (w) => w.date === today && w.itemIds.length === pieces.length && pieces.every((p) => w.itemIds.includes(p.id)),
+  )
+  const wearToday = async () => {
+    await repo.logWear(
+      today,
+      pieces.map((p) => p.id),
+      outfit.id,
+    )
+    showToast({ text: 'Logged for today', action: { label: 'Calendar', run: () => (close(), setTab('calendar')) } })
   }
 
   const shareImage = async () => {
@@ -113,6 +128,13 @@ function OutfitBody({
         className="press mb-3 flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3.5 text-[17px] font-semibold text-on-ink"
       >
         <Icon name={isCanvas ? 'canvas' : 'rows'} size={20} /> {isCanvas ? 'Edit in Canvas' : 'Open in Mix & Match'}
+      </button>
+      <button
+        onClick={wearToday}
+        disabled={wornToday || !pieces.length}
+        className="press mb-3 flex w-full items-center justify-center gap-2 rounded-full bg-fill py-3 text-[17px] font-semibold disabled:opacity-60"
+      >
+        <Icon name={wornToday ? 'check' : 'calendar'} size={20} /> {wornToday ? 'Worn Today' : 'Wore It Today'}
       </button>
       <div className="mb-3 flex gap-3">
         <button

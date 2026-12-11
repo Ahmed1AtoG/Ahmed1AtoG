@@ -18,7 +18,6 @@ export function ItemTile({ item, onOpen }: { item: Item; onOpen: () => void }) {
       exit={{ opacity: 0, scale: 0.94 }}
       transition={{ type: 'spring', stiffness: 400, damping: 34 }}
       onClick={onOpen}
-      aria-label={item.name}
       className="press flex flex-col text-left"
     >
       <div

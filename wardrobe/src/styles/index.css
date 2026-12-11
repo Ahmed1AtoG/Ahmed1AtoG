@@ -7,7 +7,8 @@
   --bg: #f2f2f7;
   --bg-elevated: #ffffff;
   --label: #000000;
-  --label-2: rgb(60 60 67 / 0.6);
+  /* iOS uses 0.6, which reads 3.3:1 on the grouped background; 0.76 clears WCAG AA (4.5:1) */
+  --label-2: rgb(60 60 67 / 0.76);
   --label-3: rgb(60 60 67 / 0.3);
   --separator: rgb(60 60 67 / 0.12);
   --fill: rgb(120 120 128 / 0.12);

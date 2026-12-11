@@ -58,24 +58,42 @@ async function download(model: ModelName, onProgress: (p: number) => void): Prom
   return bytes
 }
 
-async function createSession(model: ModelName, id: number, useGpu: boolean): Promise<Session> {
+function getBytes(model: ModelName, id: number) {
   bytes[model] ??= download(model, (progress) =>
     self.postMessage({ id, type: 'progress', model, progress } satisfies WorkerResponse),
   ).catch((err) => {
     delete bytes[model]
     throw err
   })
-  const data = await bytes[model]!
+  return bytes[model]!
+}
+
+/** Fetches the runtime's WebAssembly so the service worker caches it (it isn't precached). */
+async function fetchRuntime() {
+  const { gpu } = await runtime
+  const res = await fetch(new URL(gpu ? gpuWasm : wasmBin, self.location.href).href)
+  if (!res.ok) throw new Error(`Runtime download failed (${res.status})`)
+  await res.arrayBuffer()
+}
+
+async function createSession(model: ModelName, id: number, useGpu: boolean): Promise<Session> {
+  const data = await getBytes(model, id)
   const { ort, gpu } = await runtime
   if (gpu && useGpu) {
     try {
-      const session = await ort.InferenceSession.create(data, { executionProviders: ['webgpu'], graphOptimizationLevel: 'all' })
+      const session = await ort.InferenceSession.create(data, {
+        executionProviders: ['webgpu'],
+        graphOptimizationLevel: 'all',
+      })
       return { session, gpu: true }
     } catch (err) {
       console.warn('WebGPU session failed, using the CPU', err)
     }
   }
-  const session = await ort.InferenceSession.create(data, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' })
+  const session = await ort.InferenceSession.create(data, {
+    executionProviders: ['wasm'],
+    graphOptimizationLevel: 'all',
+  })
   return { session, gpu: false }
 }
 
@@ -109,6 +127,11 @@ async function segment(model: ModelName, id: number, input: Float32Array): Promi
 self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
   const msg = e.data
   try {
+    if (msg.type === 'download') {
+      await Promise.all([getBytes(msg.model, msg.id), fetchRuntime()])
+      self.postMessage({ id: msg.id, ok: true } satisfies WorkerResponse)
+      return
+    }
     if (msg.type === 'warmup') {
       await getSession(msg.model, msg.id)
       self.postMessage({ id: msg.id, ok: true } satisfies WorkerResponse)

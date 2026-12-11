@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, type PanInfo, useDragControls } from 'framer-motion'
 import { type ReactNode, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 
 interface SheetProps {
   open: boolean
@@ -33,7 +34,8 @@ export function Sheet({ open, onClose, title, leading, trailing, footer, childre
     if (info.offset.y > 120 || info.velocity.y > 600) onClose()
   }
 
-  return (
+  // Rendered into <body>, so a sheet opened from inside a screen still sits above the tab bar
+  return createPortal(
     <AnimatePresence>
       {open && (
         <>
@@ -85,7 +87,8 @@ export function Sheet({ open, onClose, title, leading, trailing, footer, childre
           </motion.div>
         </>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   )
 }
 
