@@ -19,11 +19,21 @@ export type Category = (typeof CATEGORIES)[number]
 export const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const
 export type Season = (typeof SEASONS)[number]
 
+/** A rectangle as fractions (0–1) of the photo's width and height */
+export interface CutoutBox {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
 export interface Item extends SyncMeta {
   /** Original photo (Blob kept locally; becomes a storage URL once synced) */
   photo: Blob | null
   /** Background-removed PNG cutout */
   cutout: Blob | null
+  /** Where the cutout sits in the photo (fractions), for touching it up. Missing on older items. */
+  cutoutBox?: CutoutBox | null
   name: string
   category: Category
   subcategory: string | null
