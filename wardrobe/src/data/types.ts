@@ -43,6 +43,8 @@ export interface Item extends SyncMeta {
   brand: string | null
   tags: string[]
   favorite: boolean
+  /** What it cost, for cost per wear. Missing on older items. */
+  price?: number | null
 }
 
 export type OutfitMode = 'rows' | 'canvas'
@@ -65,6 +67,15 @@ export interface Outfit extends SyncMeta {
   /** Rendered preview image */
   preview: Blob | null
   tags: string[]
+}
+
+/** What was worn on a day: one record per calendar day */
+export interface Wear extends SyncMeta {
+  /** Local calendar date, YYYY-MM-DD */
+  date: string
+  itemIds: string[]
+  /** The saved outfit it came from, if any */
+  outfitId: string | null
 }
 
 export type NewItem = Omit<Item, keyof SyncMeta>

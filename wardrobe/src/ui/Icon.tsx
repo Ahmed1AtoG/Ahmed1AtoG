@@ -63,6 +63,14 @@ const paths = {
     </>
   ),
   chevronRight: <path d="M9.5 5.5l6.5 6.5-6.5 6.5" />,
+  chevronLeft: <path d="M14.5 5.5L8 12l6.5 6.5" />,
+  calendar: (
+    <>
+      <rect x="3.75" y="5" width="16.5" height="15" rx="3" />
+      <path d="M3.75 9.5h16.5M8 3v3.5M16 3v3.5" />
+      <path d="M8 13.5h.01M12 13.5h.01M16 13.5h.01M8 17h.01M12 17h.01" strokeWidth="2.2" />
+    </>
+  ),
   sun: (
     <>
       <circle cx="12" cy="12" r="4" />

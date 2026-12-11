@@ -10,6 +10,12 @@ import { Screen } from '../ui/Screen'
 
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
+/** "a", "a and b", "a, b and c" from the non-empty parts */
+function listOf(parts: (string | 0)[]) {
+  const p = parts.filter((x): x is string => !!x)
+  return p.length > 1 ? `${p.slice(0, -1).join(', ')} and ${p[p.length - 1]}` : p[0]
+}
+
 export function SettingsScreen({ hidden }: { hidden: boolean }) {
   const { theme, setTheme, showToast, lastBackupAt, setLastBackupAt } = useUI()
   const items = useItems()
@@ -43,8 +49,12 @@ export function SettingsScreen({ hidden }: { hidden: boolean }) {
       const r = await repo.merge(decodeBackup(await file.text()))
       showToast({
         text:
-          r.items || r.outfits
-            ? `Restored ${plural(r.items, 'piece')} and ${plural(r.outfits, 'outfit')}`
+          r.items || r.outfits || r.wears
+            ? `Restored ${listOf([
+                r.items && plural(r.items, 'piece'),
+                r.outfits && plural(r.outfits, 'outfit'),
+                r.wears && plural(r.wears, 'calendar day'),
+              ])}`
             : 'Already up to date',
       })
     } catch (err) {

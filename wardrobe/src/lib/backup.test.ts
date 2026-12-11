@@ -24,12 +24,14 @@ describe('backup', () => {
     const a = fresh()
     const item = await a.addItem(shirt)
     await a.addOutfit({ name: 'Look', itemIds: [item.id], mode: 'rows', layers: [], preview: png, tags: [] })
+    await a.logWear('2026-12-01', [item.id])
 
     const text = await encodeBackup(await a.snapshot())
     const b = fresh()
     const result = await b.merge(decodeBackup(text))
 
-    expect(result).toEqual({ items: 1, outfits: 1, unchanged: 0 })
+    expect(result).toEqual({ items: 1, outfits: 1, wears: 1, unchanged: 0 })
+    expect((await b.listWears())[0]).toMatchObject({ date: '2026-12-01', itemIds: [item.id] })
     const [restored] = await b.listItems()
     expect(restored.name).toBe('White Oxford')
     expect(new Uint8Array(await restored.cutout!.arrayBuffer())).toEqual(new Uint8Array(await png.arrayBuffer()))
@@ -44,7 +46,7 @@ describe('backup', () => {
     await new Promise((r) => setTimeout(r, 5))
     await repo.updateItem(item.id, { name: 'Renamed later' })
 
-    expect(await repo.merge(decodeBackup(text))).toEqual({ items: 0, outfits: 0, unchanged: 1 })
+    expect(await repo.merge(decodeBackup(text))).toEqual({ items: 0, outfits: 0, wears: 0, unchanged: 1 })
     expect((await repo.getItem(item.id))!.name).toBe('Renamed later')
   })
 
@@ -64,6 +66,8 @@ describe('backup', () => {
     expect(() => decodeBackup('{"app":"other","items":[],"outfits":[]}')).toThrow("isn't a Wardrobe backup")
     expect(() => decodeBackup('{"app":"wardrobe","version":99,"items":[],"outfits":[]}')).toThrow('newer version')
     expect(() => decodeBackup('{"app":"wardrobe","version":1,"items":[{"name":"x"}],"outfits":[]}')).toThrow('damaged')
+    // Version 1 files (before the calendar) still restore
+    expect(decodeBackup('{"app":"wardrobe","version":1,"exportedAt":1,"items":[],"outfits":[]}').wears).toEqual([])
   })
 
   it('names files by date', () => {
