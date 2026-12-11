@@ -1,3 +1,4 @@
+import { PARTS_CACHE } from './fetchModel'
 import { MODELS, type ModelName, type WorkerRequest, type WorkerResponse } from './protocol'
 
 export interface Segmentation {
@@ -86,6 +87,7 @@ class WorkerRemover implements BackgroundRemover {
     // The service worker's cache is the truth: the browser may have cleared it
     if ('caches' in window && navigator.serviceWorker?.controller) {
       for (const name of await caches.keys()) {
+        if (name === PARTS_CACHE) continue // pieces of an unfinished download
         const keys = await (await caches.open(name)).keys()
         if (keys.some((k) => k.url.includes('isnet-general'))) return true
       }

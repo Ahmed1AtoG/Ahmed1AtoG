@@ -142,7 +142,7 @@ export function SettingsScreen({ hidden }: { hidden: boolean }) {
         />
       </ListGroup>
 
-      <p className="text-center text-[13px] text-label-2">Wardrobe 0.6.0</p>
+      <p className="text-center text-[13px] text-label-2">Wardrobe 0.6.1</p>
     </Screen>
   )
 }

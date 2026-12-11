@@ -12,6 +12,7 @@ import wasmMjs from 'onnxruntime-web/ort-wasm-simd-threaded.mjs?url'
 import wasmBin from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 import isnetUrl from '../../assets/models/isnet-general-w8.onnx?url'
 import u2netpUrl from '../../assets/models/u2netp.onnx?url'
+import { cacheStore, fetchModel, MODEL_CACHE } from './fetchModel'
 import { MODELS, type ModelName, type WorkerRequest, type WorkerResponse } from './protocol'
 
 type Session = { session: Ort.InferenceSession; gpu: boolean }
@@ -34,28 +35,37 @@ const URLS: Record<ModelName, string> = { isnet: isnetUrl, u2netp: u2netpUrl }
 const bytes: Partial<Record<ModelName, Promise<Uint8Array>>> = {}
 const sessions: Partial<Record<ModelName, Promise<Session>>> = {}
 
-/** Downloads the model, reporting progress (the service worker caches it after the first time). */
+/**
+ * The model's bytes: from the cache once saved, else downloaded in resumable
+ * pieces and then saved whole where the service worker serves it offline.
+ */
 async function download(model: ModelName, onProgress: (p: number) => void): Promise<Uint8Array> {
-  const res = await fetch(new URL(URLS[model], self.location.href).href)
-  if (!res.ok || !res.body) throw new Error(`Model download failed (${res.status})`)
-  const total = Number(res.headers.get('content-length')) || 0
-  const reader = res.body.getReader()
-  const chunks: Uint8Array[] = []
-  let loaded = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    chunks.push(value)
-    loaded += value.length
-    if (total) onProgress(Math.min(1, loaded / total))
+  const url = new URL(URLS[model], self.location.href).href
+  if (typeof caches === 'undefined') return fetchModel(url, { onProgress })
+  const cache = await caches.open(MODEL_CACHE)
+  const hit = await cache.match(url)
+  if (hit) {
+    onProgress(1)
+    return new Uint8Array(await hit.arrayBuffer())
   }
-  const bytes = new Uint8Array(loaded)
-  let at = 0
-  for (const c of chunks) {
-    bytes.set(c, at)
-    at += c.length
+  const store = cacheStore(url)
+  const data = await fetchModel(url, { onProgress, store })
+  try {
+    // Older versions of this model (other hashed names) are dead weight now
+    const stem = url.slice(url.lastIndexOf('/') + 1).split('-')[0]
+    for (const req of await cache.keys()) if (req.url !== url && req.url.includes(`/${stem}-`)) await cache.delete(req)
+    await cache.put(
+      url,
+      new Response(data as Uint8Array<ArrayBuffer>, {
+        headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(data.length) },
+      }),
+    )
+    await store.clear()
+  } catch (err) {
+    // Storage full: the pieces stay saved, so the next try is quick
+    console.warn('Could not save the model', err)
   }
-  return bytes
+  return data
 }
 
 function getBytes(model: ModelName, id: number) {
