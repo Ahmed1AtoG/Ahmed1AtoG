@@ -11,7 +11,9 @@ import { ItemImage } from '../ui/ItemImage'
 import { Sheet, SheetButton } from '../ui/Sheet'
 import { draftIsValid, ItemFields, useItemDraft } from './ItemFields'
 
-type Step = { kind: 'pick' } | { kind: 'processing'; file: File } | { kind: 'details'; result: ProcessedPhoto }
+type Step = { kind: 'pick' } | { kind: 'processing'; file: Blob } | { kind: 'details'; result: ProcessedPhoto }
+
+const canPaste = typeof navigator !== 'undefined' && typeof navigator.clipboard?.read === 'function'
 
 const EMPTY_DRAFT = { name: '', nameTouched: false, category: null, colors: [], seasons: [], brand: '' }
 
@@ -41,8 +43,11 @@ function ActionButton({ icon, label, onClick, primary }: { icon: IconName; label
 }
 
 /** Photo with a light sweep while the model works. */
-function Processing({ file }: { file: File }) {
+function Processing({ file }: { file: Blob }) {
   const url = useBlobUrl(file)
+  // Only the first photo ever downloads the model; afterwards it comes from the cache in a moment
+  const [download, setDownload] = useState<number | null>(null)
+  useEffect(() => remover.onProgress((p) => setDownload(p < 1 ? p : null)), [])
   return (
     <div className="pb-4">
       <div className="relative mx-auto aspect-square w-full max-w-[340px] overflow-hidden rounded-[var(--radius-card)] bg-fill">
@@ -62,8 +67,16 @@ function Processing({ file }: { file: File }) {
         <motion.span animate={{ rotate: [0, 15, -15, 0] }} transition={{ duration: 1.2, repeat: Infinity }}>
           <Icon name="wand" size={18} />
         </motion.span>
-        Lifting the piece off the background…
+        {download === null ? 'Lifting the piece off the background…' : 'Getting the cutout tool ready…'}
       </div>
+      {download !== null && (
+        <div className="mx-auto mt-3 max-w-[240px]">
+          <div className="h-1.5 overflow-hidden rounded-full bg-fill" role="progressbar" aria-valuenow={Math.round(download * 100)} aria-valuemin={0} aria-valuemax={100}>
+            <div className="h-full rounded-full bg-ink transition-[width] duration-200" style={{ width: `${download * 100}%` }} />
+          </div>
+          <p className="mt-1.5 text-center text-[13px] text-label-3">One-time download · {Math.round(download * 100)}%</p>
+        </div>
+      )}
     </div>
   )
 }
@@ -92,7 +105,20 @@ export function AddItemSheet() {
     }, 350)
   }
 
-  const onFile = async (file: File | undefined) => {
+  /** An image already on the clipboard, e.g. from iPhone Photos' "Copy" on a lifted subject */
+  const paste = async () => {
+    try {
+      for (const entry of await navigator.clipboard.read()) {
+        const type = entry.types.find((t) => t.startsWith('image/'))
+        if (type) return onFile(await entry.getType(type))
+      }
+      alert('There’s no picture on the clipboard. In Photos, touch and hold the piece, then tap Copy.')
+    } catch {
+      // Permission declined or nothing pasteable: nothing to do
+    }
+  }
+
+  const onFile = async (file: Blob | undefined) => {
     if (!file) return
     setStep({ kind: 'processing', file })
     try {
@@ -173,7 +199,13 @@ export function AddItemSheet() {
               <div className="space-y-2.5">
                 <ActionButton primary icon="camera" label="Take Photo" onClick={() => cameraRef.current?.click()} />
                 <ActionButton icon="photo" label="Choose from Library" onClick={() => libraryRef.current?.click()} />
+                {canPaste && <ActionButton icon="paste" label="Paste Cutout" onClick={paste} />}
               </div>
+              {canPaste && (
+                <p className="mx-auto mt-4 max-w-[300px] text-[13px] leading-snug text-label-3">
+                  On iPhone, touch and hold the piece in a photo, tap Copy, then Paste Cutout for the cleanest edges.
+                </p>
+              )}
             </div>
           </motion.div>
         )}

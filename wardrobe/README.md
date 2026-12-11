@@ -55,17 +55,40 @@ piece of each row is the pick. Builder state (rows, picks, locks) is persisted i
 - Saving stores the item ids plus a PNG flat-lay preview (`src/lib/collage.ts`). The gallery and outfit
   sheet draw the same flat-lay live (`src/lib/flatlay.ts`), so pieces deleted from the closet drop out.
 
+### Canvas
+Create → **Canvas** lays pieces out freely (`src/screens/CanvasPanel.tsx`, `src/ui/CanvasBoard.tsx`):
+one finger drags, two fingers pinch and rotate, the toolbar changes layer order, and every change can be
+undone. Layers are `{itemId, x, y, scale, rotation, z}` in board fractions (`src/lib/canvas.ts`), kept in
+`src/state/canvas.ts`. A tapped-in piece lands where it would sit in a flat-lay of the whole outfit,
+at true size. Outfits saved from the canvas keep their layers and reopen for editing; **Share** renders a
+1080×1350 PNG.
+
+Flat-lays size each piece by its real-world width (`LAID_WIDTH` in `src/lib/flatlay.ts`) and its photo's
+shape, so a shirt is wider than a pair of shorts whatever the photos' framing.
+
+### Backup
+Settings → **Back Up Now** writes one JSON file with every piece, outfit and photo (`src/lib/backup.ts`).
+**Restore** merges it by `updatedAt` (newer wins, deletions included), so restoring twice is harmless.
+The app also asks the browser to keep its storage (`navigator.storage.persist()`).
+
 ### Background removal
-`src/lib/bg/` runs **U²-Netp** (Apache-2.0, 4.6 MB) with **ONNX Runtime Web** (MIT) in a Web Worker,
-fully on-device. `BackgroundRemover` is an interface, so a stronger model or a server API can replace it.
-Pipeline (`src/lib/process.ts`): EXIF-aware decode → 320×320 saliency mask → smooth upscale →
-alpha refinement → crop to the garment → PNG cutout → Lab k-means dominant colors snapped to a fashion palette.
-The ~15 MB WASM runtime and the model are cached by the service worker on first use.
+`src/lib/bg/` runs **IS-Net general-use** (DIS, Apache-2.0) with **ONNX Runtime Web** (MIT) in a Web
+Worker, fully on-device. The weights are stored as per-channel int8 and dequantized on load: 47 MB
+instead of 176 MB, with masks matching the full model (IoU > 0.999 on test photos). It runs on the GPU
+(WebGPU) when there is one and on the CPU (WASM) otherwise, which takes about 15 s a photo on a laptop
+core. If the large model can't load or run, the small **U²-Netp** (4.6 MB) takes over.
+`BackgroundRemover` is an interface, so a server API could replace it.
+
+Pipeline (`src/lib/process.ts`): EXIF-aware decode → 1024×1024 mask → smooth upscale → alpha
+refinement → stray-blob removal → crop to the garment → PNG cutout → Lab k-means dominant colors
+snapped to a fashion palette. Images that are already cut out (iPhone's **Copy Subject**, pasted with
+**Paste Cutout**, or a transparent PNG) skip the model and keep their own edges.
+The model and runtime are cached by the service worker on first use, with a progress bar while they download.
 
 ## Roadmap
 - [x] **Phase 0:** design system, app shell, tab bar, sheets, themes, data layer
 - [x] **Phase 1:** closet catalog + add flow (on-device background removal, color extraction, filters)
 - [x] **Phase 2:** Mix & Match rows builder + outfit gallery (plus a design pass on Phase 1 screens)
-- [ ] **Phase 3:** canvas builder (gestures, image export)
-- [ ] **Phase 4:** polish: backup export/import, accessibility, end-to-end tests
+- [x] **Phase 3:** canvas builder (gestures, image export), true-size flat-lays, stronger background removal
+- [ ] **Phase 4:** polish: ~~backup export/import~~ (done), accessibility, end-to-end tests
 - [ ] **Phase 5:** accounts + cloud sync, AI tagging, calendar and statistics

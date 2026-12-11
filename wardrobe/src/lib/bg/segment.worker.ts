@@ -1,43 +1,123 @@
 /// <reference lib="webworker" />
 /**
- * Runs the U²-Netp salient-object model (Apache-2.0, 4.6 MB) off the main
- * thread with ONNX Runtime Web (MIT, WebAssembly backend).
+ * Runs the segmentation models off the main thread with ONNX Runtime Web
+ * (MIT). On the GPU (WebGPU) when the device has it, which is many times
+ * faster; otherwise, or if the GPU run fails, on the CPU (WebAssembly).
+ * See protocol.ts for the models.
  */
-import * as ort from 'onnxruntime-web/wasm'
+import type * as Ort from 'onnxruntime-web'
+import gpuMjs from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url'
+import gpuWasm from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url'
 import wasmMjs from 'onnxruntime-web/ort-wasm-simd-threaded.mjs?url'
 import wasmBin from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
-import modelUrl from '../../assets/models/u2netp.onnx?url'
-import { MODEL_SIZE, type WorkerRequest, type WorkerResponse } from './protocol'
+import isnetUrl from '../../assets/models/isnet-general-w8.onnx?url'
+import u2netpUrl from '../../assets/models/u2netp.onnx?url'
+import { MODELS, type ModelName, type WorkerRequest, type WorkerResponse } from './protocol'
 
-ort.env.wasm.wasmPaths = { mjs: wasmMjs, wasm: wasmBin }
-ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1
+type Session = { session: Ort.InferenceSession; gpu: boolean }
 
-let session: Promise<ort.InferenceSession> | null = null
+/** The WebGPU build only when there is a usable GPU: it carries a larger runtime. */
+const runtime: Promise<{ ort: typeof Ort; gpu: boolean }> = (async () => {
+  let gpu = false
+  try {
+    gpu = !!(await (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu?.requestAdapter())
+  } catch {
+    // no WebGPU
+  }
+  const ort = gpu ? await import('onnxruntime-web/webgpu') : await import('onnxruntime-web/wasm')
+  ort.env.wasm.wasmPaths = gpu ? { mjs: gpuMjs, wasm: gpuWasm } : { mjs: wasmMjs, wasm: wasmBin }
+  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1
+  return { ort, gpu }
+})()
 
-function getSession() {
-  session ??= ort.InferenceSession.create(new URL(modelUrl, self.location.href).href, {
-    executionProviders: ['wasm'],
-    graphOptimizationLevel: 'all',
+const URLS: Record<ModelName, string> = { isnet: isnetUrl, u2netp: u2netpUrl }
+const bytes: Partial<Record<ModelName, Promise<Uint8Array>>> = {}
+const sessions: Partial<Record<ModelName, Promise<Session>>> = {}
+
+/** Downloads the model, reporting progress (the service worker caches it after the first time). */
+async function download(model: ModelName, onProgress: (p: number) => void): Promise<Uint8Array> {
+  const res = await fetch(new URL(URLS[model], self.location.href).href)
+  if (!res.ok || !res.body) throw new Error(`Model download failed (${res.status})`)
+  const total = Number(res.headers.get('content-length')) || 0
+  const reader = res.body.getReader()
+  const chunks: Uint8Array[] = []
+  let loaded = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    chunks.push(value)
+    loaded += value.length
+    if (total) onProgress(Math.min(1, loaded / total))
+  }
+  const bytes = new Uint8Array(loaded)
+  let at = 0
+  for (const c of chunks) {
+    bytes.set(c, at)
+    at += c.length
+  }
+  return bytes
+}
+
+async function createSession(model: ModelName, id: number, useGpu: boolean): Promise<Session> {
+  bytes[model] ??= download(model, (progress) =>
+    self.postMessage({ id, type: 'progress', model, progress } satisfies WorkerResponse),
+  ).catch((err) => {
+    delete bytes[model]
+    throw err
   })
-  return session
+  const data = await bytes[model]!
+  const { ort, gpu } = await runtime
+  if (gpu && useGpu) {
+    try {
+      const session = await ort.InferenceSession.create(data, { executionProviders: ['webgpu'], graphOptimizationLevel: 'all' })
+      return { session, gpu: true }
+    } catch (err) {
+      console.warn('WebGPU session failed, using the CPU', err)
+    }
+  }
+  const session = await ort.InferenceSession.create(data, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' })
+  return { session, gpu: false }
+}
+
+function getSession(model: ModelName, id: number, useGpu = true) {
+  sessions[model] ??= createSession(model, id, useGpu)
+  return sessions[model]!
+}
+
+async function segment(model: ModelName, id: number, input: Float32Array): Promise<Float32Array> {
+  const { ort } = await runtime
+  const size = MODELS[model].size
+  const run = async ({ session }: Session) => {
+    const out = await session.run({ [session.inputNames[0]]: new ort.Tensor('float32', input, [1, 3, size, size]) })
+    // First output is the fused, highest-quality map for both models
+    const mask = new Float32Array(out[session.outputNames[0]].data as Float32Array)
+    if (mask.some((v) => !Number.isFinite(v))) throw new Error('Invalid mask')
+    return mask
+  }
+  const s = await getSession(model, id)
+  try {
+    return await run(s)
+  } catch (err) {
+    if (!s.gpu) throw err
+    // A GPU that can't run this model: rebuild the session on the CPU and keep using it
+    console.warn('WebGPU run failed, using the CPU', err)
+    sessions[model] = createSession(model, id, false)
+    return run(await sessions[model]!)
+  }
 }
 
 self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
   const msg = e.data
   try {
-    const s = await getSession()
     if (msg.type === 'warmup') {
+      await getSession(msg.model, msg.id)
       self.postMessage({ id: msg.id, ok: true } satisfies WorkerResponse)
       return
     }
-    const tensor = new ort.Tensor('float32', msg.input, [1, 3, MODEL_SIZE, MODEL_SIZE])
-    const out = await s.run({ [s.inputNames[0]]: tensor })
-    // First output (d0) is the fused, highest-quality saliency map
-    const mask = out[s.outputNames[0]].data as Float32Array
-    const copy = new Float32Array(mask)
-    self.postMessage({ id: msg.id, ok: true, mask: copy } satisfies WorkerResponse, { transfer: [copy.buffer] })
+    const mask = await segment(msg.model, msg.id, msg.input)
+    self.postMessage({ id: msg.id, ok: true, mask } satisfies WorkerResponse, { transfer: [mask.buffer] })
   } catch (err) {
-    session = null // allow a retry after e.g. a network failure
+    delete sessions[msg.model] // allow a retry after e.g. a network failure
     self.postMessage({ id: msg.id, ok: false, error: String(err) } satisfies WorkerResponse)
   }
 }

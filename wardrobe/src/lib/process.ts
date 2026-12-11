@@ -1,7 +1,6 @@
-import { remover } from './bg/remover'
-import { MODEL_SIZE } from './bg/protocol'
+import { remover, type Segmentation } from './bg/remover'
 import { extractColors } from './color'
-import { coverage, maskBounds, normalize, refineAlpha } from './mask'
+import { coverage, isCutout, maskBounds, normalize, refineAlpha, removeSpecks } from './mask'
 
 export interface ProcessedPhoto {
   /** Original photo, downscaled JPEG */
@@ -44,6 +43,9 @@ export async function processPhoto(file: Blob, { removeBackground = true } = {})
   const [pw, ph] = fit(bitmap.width, bitmap.height, PHOTO_MAX)
   const [photoCanvas, photoCtx] = canvas(pw, ph)
   photoCtx.imageSmoothingQuality = 'high'
+  // A transparent PNG would turn black as a JPEG: lay it on white
+  photoCtx.fillStyle = '#fff'
+  photoCtx.fillRect(0, 0, pw, ph)
   photoCtx.drawImage(bitmap, 0, 0, pw, ph)
   const photo = await toBlob(photoCanvas, 'image/jpeg', 0.86)
 
@@ -53,13 +55,21 @@ export async function processPhoto(file: Blob, { removeBackground = true } = {})
   workCtx.drawImage(bitmap, 0, 0, ww, wh)
   bitmap.close()
 
+  // Already cut out (iPhone's "Copy Subject", or a PNG from another app): use it as is
+  const pixels = workCtx.getImageData(0, 0, ww, wh)
+  if (isCutout(pixels.data, ww, wh)) {
+    const alpha = new Float32Array(ww * wh)
+    for (let i = 0; i < alpha.length; i++) alpha[i] = pixels.data[i * 4 + 3] / 255
+    return { photo, ...(await cropCutout(work, alpha, ww, wh)), warning: null }
+  }
+
   if (!removeBackground) {
     return { photo, cutout: null, colors: centerColors(workCtx, ww, wh), warning: null }
   }
 
-  let raw: Float32Array
+  let seg: Segmentation
   try {
-    raw = await remover.segment(work, ww, wh)
+    seg = await remover.segment(work)
   } catch (err) {
     console.error('Background removal failed', err)
     return {
@@ -70,7 +80,8 @@ export async function processPhoto(file: Blob, { removeBackground = true } = {})
     }
   }
 
-  const mask = normalize(raw)
+  const mask = normalize(seg.mask)
+  const size = seg.size
   const cov = coverage(mask)
   if (cov < 0.01 || cov > 0.97) {
     return {
@@ -81,9 +92,9 @@ export async function processPhoto(file: Blob, { removeBackground = true } = {})
     }
   }
 
-  // Upscale the 320×320 mask to the working size with smooth interpolation
-  const [mc, mctx] = canvas(MODEL_SIZE, MODEL_SIZE)
-  const md = mctx.createImageData(MODEL_SIZE, MODEL_SIZE)
+  // Scale the square mask to the working size with smooth interpolation
+  const [mc, mctx] = canvas(size, size)
+  const md = mctx.createImageData(size, size)
   for (let i = 0; i < mask.length; i++) {
     const v = Math.round(mask[i] * 255)
     md.data[i * 4] = md.data[i * 4 + 1] = md.data[i * 4 + 2] = v
@@ -95,17 +106,19 @@ export async function processPhoto(file: Blob, { removeBackground = true } = {})
   upCtx.drawImage(mc, 0, 0, ww, wh)
   const up = upCtx.getImageData(0, 0, ww, wh).data
 
-  // Apply as alpha
-  const img = workCtx.getImageData(0, 0, ww, wh)
   const alpha = new Float32Array(ww * wh)
-  for (let i = 0; i < alpha.length; i++) {
-    const a = refineAlpha(up[i * 4] / 255)
-    alpha[i] = a
-    img.data[i * 4 + 3] = Math.round(a * 255)
-  }
+  for (let i = 0; i < alpha.length; i++) alpha[i] = refineAlpha(up[i * 4] / 255)
+  removeSpecks(alpha, ww, wh)
+  return { photo, ...(await cropCutout(work, alpha, ww, wh)), warning: null }
+}
+
+/** Applies `alpha` to the image and crops to the garment with a little breathing room. */
+async function cropCutout(work: HTMLCanvasElement, alpha: Float32Array, ww: number, wh: number) {
+  const workCtx = work.getContext('2d', { willReadFrequently: true })!
+  const img = workCtx.getImageData(0, 0, ww, wh)
+  for (let i = 0; i < alpha.length; i++) img.data[i * 4 + 3] = Math.round(alpha[i] * 255)
   workCtx.putImageData(img, 0, 0)
 
-  // Crop to the garment with a little breathing room
   const box = maskBounds(alpha, ww, wh, 0.3)!
   const pad = Math.round(Math.max(box.w, box.h) * 0.04)
   const x = Math.max(0, box.x - pad)
@@ -115,6 +128,5 @@ export async function processPhoto(file: Blob, { removeBackground = true } = {})
   const [out, outCtx] = canvas(w, h)
   outCtx.drawImage(work, x, y, w, h, 0, 0, w, h)
   const cutout = await toBlob(out, 'image/png')
-
-  return { photo, cutout, colors: extractColors(outCtx.getImageData(0, 0, w, h).data), warning: null }
+  return { cutout, colors: extractColors(outCtx.getImageData(0, 0, w, h).data) }
 }
