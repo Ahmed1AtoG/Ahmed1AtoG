@@ -42,7 +42,8 @@ jobs:
 
   # The app driven like a user, on an iPhone-sized screen, plus an accessibility audit
   e2e:
-    runs-on: ubuntu-latest
+    # Pinned: --with-deps installs system packages, and the newest Ubuntu image can lag behind Playwright
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: wardrobe

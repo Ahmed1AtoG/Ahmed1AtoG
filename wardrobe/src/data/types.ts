@@ -64,6 +64,8 @@ export interface Outfit extends SyncMeta {
   itemIds: string[]
   mode: OutfitMode
   layers: CanvasLayer[]
+  /** Canvas outfits dressed on the mannequin */
+  figure?: boolean
   /** Rendered preview image */
   preview: Blob | null
   tags: string[]

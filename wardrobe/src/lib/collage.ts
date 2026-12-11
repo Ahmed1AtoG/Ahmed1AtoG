@@ -1,3 +1,4 @@
+import { FIGURE_BODY, FIGURE_BOX, FIGURE_HEAD } from './figure'
 import type { CanvasLayer, Item } from '../data/types'
 import { BASE_WIDTH, CANVAS_ASPECT, layersFromFlatLay } from './canvas'
 import { flatLay } from './flatlay'
@@ -51,7 +52,7 @@ export async function layersForOutfit(items: Item[], layers: CanvasLayer[]): Pro
 export async function renderLayers(
   items: Item[],
   layers: CanvasLayer[],
-  { width = 600, background }: { width?: number; background?: string } = {},
+  { width = 600, background, figure }: { width?: number; background?: string; figure?: boolean } = {},
 ): Promise<Blob | null> {
   const height = Math.round(width / CANVAS_ASPECT)
   const canvas = document.createElement('canvas')
@@ -64,6 +65,7 @@ export async function renderLayers(
     ctx.fillStyle = background
     ctx.fillRect(0, 0, width, height)
   }
+  if (figure) drawFigure(ctx, width, height)
 
   for (const layer of [...layers].sort((a, b) => a.z - b.z)) {
     const item = items.find((i) => i.id === layer.itemId)
@@ -88,6 +90,21 @@ export async function renderLayers(
     }
   }
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
+}
+
+/** The mannequin, in the same soft grey as on screen (light appearance). */
+function drawFigure(ctx: CanvasRenderingContext2D, width: number, height: number) {
+  ctx.save()
+  ctx.scale(width / FIGURE_BOX.w, height / FIGURE_BOX.h)
+  const shape = new Path2D(FIGURE_BODY)
+  shape.ellipse(FIGURE_HEAD.cx, FIGURE_HEAD.cy, FIGURE_HEAD.rx, FIGURE_HEAD.ry, 0, 0, Math.PI * 2)
+  ctx.fillStyle = 'rgb(0 0 0 / 0.09)'
+  ctx.strokeStyle = 'rgb(0 0 0 / 0.16)'
+  ctx.lineWidth = 1.5
+  ctx.lineJoin = 'round'
+  ctx.fill(shape)
+  ctx.stroke(shape)
+  ctx.restore()
 }
 
 /** Stored preview for an outfit made in Mix & Match. */

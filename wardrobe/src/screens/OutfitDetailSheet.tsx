@@ -59,7 +59,12 @@ function OutfitBody({
 
   // Canvas outfits are edited in place; a Mix & Match look becomes a new canvas arrangement
   const openInCanvas = async () => {
-    loadCanvas(await layersForOutfit(pieces, isCanvas ? outfit.layers : []), isCanvas ? outfit.id : null)
+    // A Mix & Match look opens laid flat; a canvas outfit as it was saved
+    loadCanvas(
+      await layersForOutfit(pieces, isCanvas ? outfit.layers : []),
+      isCanvas ? outfit.id : null,
+      isCanvas ? !!outfit.figure : false,
+    )
     setCreateMode('canvas')
     close()
     setTab('create')
@@ -81,7 +86,11 @@ function OutfitBody({
     setSharing(true)
     try {
       const layers = await layersForOutfit(pieces, isCanvas ? outfit.layers : [])
-      const blob = await renderLayers(pieces, layers, { width: 1080, background: SHARE_BACKGROUND })
+      const blob = await renderLayers(pieces, layers, {
+        width: 1080,
+        background: SHARE_BACKGROUND,
+        figure: isCanvas && outfit.figure,
+      })
       if (blob) await shareFile(new File([blob], imageFileName(outfit.name), { type: 'image/png' }), outfit.name)
     } finally {
       setSharing(false)
@@ -93,7 +102,11 @@ function OutfitBody({
   return (
     <div>
       <div className="tile mx-auto mb-4 w-full max-w-[260px] p-4">
-        <OutfitCollage items={pieces} layers={isCanvas ? outfit.layers : undefined} />
+        <OutfitCollage
+          items={pieces}
+          layers={isCanvas ? outfit.layers : undefined}
+          figure={isCanvas && outfit.figure}
+        />
       </div>
 
       <button onClick={() => setRenaming(outfit.name)} className="group mb-0.5 flex items-center gap-2 text-left">

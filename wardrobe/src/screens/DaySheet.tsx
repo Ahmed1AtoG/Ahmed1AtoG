@@ -153,7 +153,11 @@ export function DaySheet() {
                   className="press text-left disabled:opacity-40"
                 >
                   <div className="tile p-1.5">
-                    <OutfitCollage items={ps} layers={outfit.mode === 'canvas' ? outfit.layers : undefined} />
+                    <OutfitCollage
+                      items={ps}
+                      layers={outfit.mode === 'canvas' ? outfit.layers : undefined}
+                      figure={outfit.figure}
+                    />
                   </div>
                   <div className="truncate px-1 pt-1.5 text-[13px] font-semibold">{outfit.name}</div>
                 </button>
