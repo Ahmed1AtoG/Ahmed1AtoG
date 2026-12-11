@@ -2,11 +2,14 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { type RefObject, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useItems, useOutfits } from '../data/hooks'
 import { repo } from '../data/repository'
-import type { Category, Item, OutfitMode } from '../data/types'
-import { renderOutfitPreview } from '../lib/collage'
+import type { CanvasLayer, Category, Item } from '../data/types'
+import { renderLayers, renderOutfitPreview, SHARE_BACKGROUND } from '../lib/collage'
 import { CATEGORY_LABEL } from '../lib/filter'
+import { LAID_WIDTH } from '../lib/flatlay'
 import { sameSet, shufflePicks, suggestOutfitName } from '../lib/outfit'
+import { imageFileName, shareFile } from '../lib/share'
 import { defaultRows, ROW_ORDER, useBuilder } from '../state/builder'
+import { useCanvas } from '../state/canvas'
 import { useUI } from '../state/ui'
 import { EmptyState, PrimaryButton, SegmentedControl } from '../ui/Controls'
 import { Section, TextField, Toggle } from '../ui/Form'
@@ -15,6 +18,7 @@ import { OutfitCollage } from '../ui/OutfitCollage'
 import { Screen } from '../ui/Screen'
 import { Sheet, SheetButton } from '../ui/Sheet'
 import { SwipeRow } from '../ui/SwipeRow'
+import { CanvasPanel } from './CanvasPanel'
 
 /** Everything the builder shows, derived from the closet and the persisted builder state. */
 function useMixMatch(items: Item[]) {
@@ -60,9 +64,24 @@ function useRowSize(rows: number, ref: RefObject<HTMLElement | null>, visible: b
   return size
 }
 
-function ToolButton({ icon, label, onClick }: { icon: IconName; label: string; onClick: () => void }) {
+function ToolButton({
+  icon,
+  label,
+  onClick,
+  disabled,
+}: {
+  icon: IconName
+  label: string
+  onClick: () => void
+  disabled?: boolean
+}) {
   return (
-    <button onClick={onClick} aria-label={label} className="glass press flex h-9 w-9 items-center justify-center rounded-full">
+    <button
+      onClick={onClick}
+      aria-label={label}
+      disabled={disabled}
+      className="glass press flex h-9 w-9 items-center justify-center rounded-full disabled:opacity-35"
+    >
       <Icon name={icon} size={19} strokeWidth={2} />
     </button>
   )
@@ -111,7 +130,20 @@ function RowsSheet({
   )
 }
 
-function SaveSheet({ open, onClose, pieces }: { open: boolean; onClose: () => void; pieces: Item[] }) {
+function SaveSheet({
+  open,
+  onClose,
+  pieces,
+  layers,
+  onSaved,
+}: {
+  open: boolean
+  onClose: () => void
+  pieces: Item[]
+  /** Canvas arrangement; absent for Mix & Match */
+  layers?: CanvasLayer[]
+  onSaved?: (id: string) => void
+}) {
   const { setTab, selectOutfit, showToast } = useUI()
   const suggestion = suggestOutfitName(pieces)
   const [name, setName] = useState<string | null>(null)
@@ -126,16 +158,17 @@ function SaveSheet({ open, onClose, pieces }: { open: boolean; onClose: () => vo
   const save = async () => {
     if (!value.trim() || saving) return
     setSaving(true)
-    const preview = await renderOutfitPreview(pieces).catch(() => null)
+    const preview = await (layers ? renderLayers(pieces, layers) : renderOutfitPreview(pieces)).catch(() => null)
     const outfit = await repo.addOutfit({
       name: value.trim(),
       itemIds: pieces.map((p) => p.id),
-      mode: 'rows',
-      layers: [],
+      mode: layers ? 'canvas' : 'rows',
+      layers: layers ?? [],
       preview,
       tags: [],
     })
     setSaving(false)
+    onSaved?.(outfit.id)
     close()
     showToast({
       text: 'Saved to Outfits',
@@ -167,7 +200,7 @@ function SaveSheet({ open, onClose, pieces }: { open: boolean; onClose: () => vo
       }
     >
       <div className="tile mx-auto mb-5 w-full max-w-[240px] p-3">
-        <OutfitCollage items={pieces} />
+        <OutfitCollage items={pieces} layers={layers} />
       </div>
       <Section label="Name">
         <TextField label="Outfit name" value={value} onChange={setName} placeholder="e.g. Friday office" />
@@ -177,12 +210,17 @@ function SaveSheet({ open, onClose, pieces }: { open: boolean; onClose: () => vo
 }
 
 export function CreateScreen({ hidden }: { hidden: boolean }) {
-  const [mode, setMode] = useState<OutfitMode>('rows')
   const [rowsOpen, setRowsOpen] = useState(false)
   const [saveOpen, setSaveOpen] = useState(false)
+  const [canvasSaveOpen, setCanvasSaveOpen] = useState(false)
   const items = useItems()
   const outfits = useOutfits()
-  const { selectItem, setAddSheetOpen } = useUI()
+  const { selectItem, setAddSheetOpen, createMode: mode, setCreateMode: setMode, showToast, setTab, selectOutfit } = useUI()
+  const canvas = useCanvas()
+  const editing = outfits?.find((o) => o.id === canvas.editingOutfitId) ?? null
+  const canvasPieces = canvas.layers
+    .map((l) => items?.find((i) => i.id === l.itemId))
+    .filter((i): i is Item => !!i)
   const mm = useMixMatch(items ?? [])
   const ready = !!items && items.length > 0 && mm.active.length > 0
   const rowsRef = useRef<HTMLDivElement>(null)
@@ -190,7 +228,48 @@ export function CreateScreen({ hidden }: { hidden: boolean }) {
   const ids = mm.selection.map((i) => i.id)
   const saved = !!outfits?.some((o) => sameSet(o.itemIds, ids))
 
-  const actions = mode === 'rows' && ready && (
+  const shareCanvas = async () => {
+    const blob = await renderLayers(canvasPieces, canvas.layers, { width: 1080, background: SHARE_BACKGROUND })
+    if (blob) await shareFile(new File([blob], imageFileName(editing?.name ?? 'outfit'), { type: 'image/png' }), 'Outfit')
+  }
+
+  const saveCanvas = async () => {
+    if (!canvasPieces.length) return
+    if (!editing) return setCanvasSaveOpen(true)
+    const preview = await renderLayers(canvasPieces, canvas.layers).catch(() => null)
+    await repo.updateOutfit(editing.id, {
+      itemIds: canvasPieces.map((p) => p.id),
+      layers: canvas.layers,
+      mode: 'canvas',
+      preview,
+    })
+    showToast({
+      text: 'Outfit updated',
+      action: {
+        label: 'View',
+        run: () => {
+          setTab('outfits')
+          selectOutfit(editing.id)
+        },
+      },
+    })
+  }
+
+  const canvasActions = mode === 'canvas' && !!items?.length && (
+    <>
+      <ToolButton icon="undo" label="Undo" onClick={canvas.undo} disabled={!canvas.past.length} />
+      <ToolButton icon="share" label="Share image" onClick={shareCanvas} disabled={!canvasPieces.length} />
+      <button
+        onClick={saveCanvas}
+        disabled={!canvasPieces.length}
+        className="press flex h-9 items-center rounded-full bg-ink px-4 text-[15px] font-semibold text-on-ink disabled:opacity-35"
+      >
+        {editing ? 'Update' : 'Save'}
+      </button>
+    </>
+  )
+
+  const actions = mode === 'canvas' ? canvasActions : ready && (
     <>
       <ToolButton icon="rows" label="Edit rows" onClick={() => setRowsOpen(true)} />
       <ToolButton icon="shuffle" label="Shuffle" onClick={mm.shuffle} />
@@ -252,6 +331,7 @@ export function CreateScreen({ hidden }: { hidden: boolean }) {
                       size={size}
                       locked={mm.locked.includes(c)}
                       onToggleLock={() => mm.toggleLock(c)}
+                      widthScale={LAID_WIDTH[c]}
                     />
                   ))}
                   <p className="pt-2 text-center text-[13px] text-label-2">
@@ -262,11 +342,20 @@ export function CreateScreen({ hidden }: { hidden: boolean }) {
             </motion.div>
           ) : (
             <motion.div key="canvas" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <div className="tile flex aspect-[4/5] flex-col items-center justify-center gap-2 px-10 text-center text-label-2">
-                <Icon name="canvas" size={40} strokeWidth={1.4} />
-                <span className="text-[17px] font-semibold text-label">Canvas is coming next</span>
-                <span className="text-[15px]">Arrange pieces freely, like a flat-lay on the floor.</span>
-              </div>
+              {items && items.length === 0 ? (
+                <EmptyState
+                  icon="canvas"
+                  title="Nothing to arrange yet"
+                  message="Add some clothes first, then lay them out here like a flat-lay."
+                  action={
+                    <PrimaryButton icon="plus" onClick={() => setAddSheetOpen(true)}>
+                      Add Item
+                    </PrimaryButton>
+                  }
+                />
+              ) : (
+                items && <CanvasPanel items={items} editingName={editing?.name ?? null} />
+              )}
             </motion.div>
           )}
         </AnimatePresence>
@@ -281,6 +370,13 @@ export function CreateScreen({ hidden }: { hidden: boolean }) {
         options={mm.options}
       />
       <SaveSheet open={saveOpen} onClose={() => setSaveOpen(false)} pieces={mm.selection} />
+      <SaveSheet
+        open={canvasSaveOpen}
+        onClose={() => setCanvasSaveOpen(false)}
+        pieces={canvasPieces}
+        layers={canvas.layers}
+        onSaved={(id) => canvas.load(canvas.layers, id)}
+      />
     </>
   )
 }

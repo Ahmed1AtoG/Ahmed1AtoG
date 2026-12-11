@@ -13,6 +13,8 @@ interface SwipeRowProps {
   size: number
   locked: boolean
   onToggleLock: () => void
+  /** Real-world width of this kind of piece relative to a shirt, so rows keep true proportions */
+  widthScale?: number
 }
 
 const GAP = 6
@@ -22,7 +24,17 @@ const GAP = 6
  * piece is the pick. Neighbors shrink and fade with their distance from the
  * center, so the column of centered pieces reads as the outfit.
  */
-export function SwipeRow({ label, items, selectedId, onSelect, onOpen, size, locked, onToggleLock }: SwipeRowProps) {
+export function SwipeRow({
+  label,
+  items,
+  selectedId,
+  onSelect,
+  onOpen,
+  size,
+  locked,
+  onToggleLock,
+  widthScale = 1,
+}: SwipeRowProps) {
   const ref = useRef<HTMLDivElement>(null)
   const settle = useRef<number | undefined>(undefined)
   const frame = useRef<number | undefined>(undefined)
@@ -142,7 +154,11 @@ export function SwipeRow({ label, items, selectedId, onSelect, onOpen, size, loc
             className="flex shrink-0 snap-center items-center justify-center will-change-transform"
             style={{ width: size, height: size, transition: 'opacity 0.15s linear' }}
           >
-            <ItemImage item={item} className={item.cutout ? 'h-[92%] w-[92%]' : 'h-[86%] w-[86%] rounded-[18px]'} />
+            <ItemImage
+              item={item}
+              className={item.cutout ? 'h-[92%]' : 'h-[86%] rounded-[18px]'}
+              style={{ width: `${(item.cutout ? 92 : 86) * widthScale}%` }}
+            />
           </button>
         ))}
         <div className="shrink-0" style={{ width: `calc(50% - ${size / 2 + GAP}px)` }} />

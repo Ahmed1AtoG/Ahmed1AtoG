@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react'
 import { useOutfitPieces } from '../data/hooks'
 import { repo } from '../data/repository'
 import type { Item, Outfit } from '../data/types'
+import { layersForOutfit, renderLayers, SHARE_BACKGROUND } from '../lib/collage'
+import { imageFileName, shareFile } from '../lib/share'
 import { useBuilder } from '../state/builder'
+import { useCanvas } from '../state/canvas'
 import { useUI } from '../state/ui'
 import { TextField } from '../ui/Form'
 import { Icon } from '../ui/Icon'
@@ -24,8 +27,11 @@ function OutfitBody({
   setRenaming: (v: string | null) => void
   close: () => void
 }) {
-  const { selectItem, setTab, showToast } = useUI()
+  const { selectItem, setTab, showToast, setCreateMode } = useUI()
   const load = useBuilder((s) => s.load)
+  const loadCanvas = useCanvas((s) => s.load)
+  const isCanvas = outfit.mode === 'canvas'
+  const [sharing, setSharing] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   useEffect(() => {
@@ -43,8 +49,28 @@ function OutfitBody({
 
   const openInBuilder = () => {
     load(pieces)
+    setCreateMode('rows')
     close()
     setTab('create')
+  }
+
+  // Canvas outfits are edited in place; a Mix & Match look becomes a new canvas arrangement
+  const openInCanvas = async () => {
+    loadCanvas(await layersForOutfit(pieces, isCanvas ? outfit.layers : []), isCanvas ? outfit.id : null)
+    setCreateMode('canvas')
+    close()
+    setTab('create')
+  }
+
+  const shareImage = async () => {
+    setSharing(true)
+    try {
+      const layers = await layersForOutfit(pieces, isCanvas ? outfit.layers : [])
+      const blob = await renderLayers(pieces, layers, { width: 1080, background: SHARE_BACKGROUND })
+      if (blob) await shareFile(new File([blob], imageFileName(outfit.name), { type: 'image/png' }), outfit.name)
+    } finally {
+      setSharing(false)
+    }
   }
 
   if (renaming !== null) return <TextField label="Outfit name" value={renaming} onChange={setRenaming} />
@@ -52,7 +78,7 @@ function OutfitBody({
   return (
     <div>
       <div className="tile mx-auto mb-4 w-full max-w-[260px] p-4">
-        <OutfitCollage items={pieces} />
+        <OutfitCollage items={pieces} layers={isCanvas ? outfit.layers : undefined} />
       </div>
 
       <button onClick={() => setRenaming(outfit.name)} className="group mb-0.5 flex items-center gap-2 text-left">
@@ -83,11 +109,26 @@ function OutfitBody({
       </div>
 
       <button
-        onClick={openInBuilder}
+        onClick={isCanvas ? openInCanvas : openInBuilder}
         className="press mb-3 flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3.5 text-[17px] font-semibold text-on-ink"
       >
-        <Icon name="rows" size={20} /> Open in Mix & Match
+        <Icon name={isCanvas ? 'canvas' : 'rows'} size={20} /> {isCanvas ? 'Edit in Canvas' : 'Open in Mix & Match'}
       </button>
+      <div className="mb-3 flex gap-3">
+        <button
+          onClick={shareImage}
+          disabled={sharing}
+          className="press flex flex-1 items-center justify-center gap-2 rounded-full bg-fill py-3 text-[17px] font-semibold disabled:opacity-50"
+        >
+          <Icon name="share" size={20} /> Share Image
+        </button>
+        <button
+          onClick={isCanvas ? openInBuilder : openInCanvas}
+          className="press flex flex-1 items-center justify-center gap-2 rounded-full bg-fill py-3 text-[17px] font-semibold"
+        >
+          <Icon name={isCanvas ? 'rows' : 'canvas'} size={20} /> {isCanvas ? 'Mix & Match' : 'Arrange'}
+        </button>
+      </div>
       <button
         onClick={remove}
         className={`press flex w-full items-center justify-center gap-2 rounded-full py-3 text-[17px] font-semibold transition-colors ${

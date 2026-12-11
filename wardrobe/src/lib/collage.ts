@@ -1,7 +1,8 @@
-import type { Item } from '../data/types'
+import type { CanvasLayer, Item } from '../data/types'
+import { BASE_WIDTH, CANVAS_ASPECT, layersFromFlatLay } from './canvas'
 import { flatLay } from './flatlay'
 
-const loadImage = (blob: Blob) =>
+export const loadImage = (blob: Blob) =>
   new Promise<HTMLImageElement>((resolve, reject) => {
     const url = URL.createObjectURL(blob)
     const img = new Image()
@@ -16,38 +17,83 @@ const loadImage = (blob: Blob) =>
     img.src = url
   })
 
+const imageOf = (item: Item | undefined) => item?.cutout ?? item?.photo ?? null
+
+/** Height / width of each piece's image, used to fit pieces into boxes. */
+export async function imageAspects(items: Item[]): Promise<Record<string, number>> {
+  const out: Record<string, number> = {}
+  await Promise.all(
+    items.map(async (i) => {
+      const blob = imageOf(i)
+      if (!blob) return
+      try {
+        const img = await loadImage(blob)
+        out[i.id] = img.height / img.width
+      } catch {
+        // Unreadable image: the caller falls back to a square
+      }
+    }),
+  )
+  return out
+}
+
+/** Mix & Match outfits keep no layers; derive them from the flat-lay. */
+export async function layersForOutfit(items: Item[], layers: CanvasLayer[]): Promise<CanvasLayer[]> {
+  if (layers.length) return layers
+  const aspects = await imageAspects(items)
+  return layersFromFlatLay(flatLay(items, aspects), aspects)
+}
+
 /**
- * Renders an outfit's flat-lay to a transparent PNG (same layout as the
- * gallery cards), stored with the outfit for sharing and export.
+ * Draws layers to a PNG: transparent for stored previews, or on a soft
+ * background for images people share.
  */
-export async function renderOutfitPreview(items: Item[], width = 600): Promise<Blob | null> {
-  const height = Math.round(width * 1.25)
+export async function renderLayers(
+  items: Item[],
+  layers: CanvasLayer[],
+  { width = 600, background }: { width?: number; background?: string } = {},
+): Promise<Blob | null> {
+  const height = Math.round(width / CANVAS_ASPECT)
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
   ctx.imageSmoothingQuality = 'high'
+  if (background) {
+    ctx.fillStyle = background
+    ctx.fillRect(0, 0, width, height)
+  }
 
-  const slots = flatLay(items).sort((a, b) => a.z - b.z)
-  for (const slot of slots) {
-    const item = items.find((i) => i.id === slot.itemId)
-    const blob = item?.cutout ?? item?.photo
-    if (!blob) continue
+  for (const layer of [...layers].sort((a, b) => a.z - b.z)) {
+    const item = items.find((i) => i.id === layer.itemId)
+    const blob = imageOf(item)
+    if (!item || !blob) continue
     try {
       const img = await loadImage(blob)
-      const bw = slot.w * width
-      const bh = slot.h * height
-      const s = Math.min(bw / img.width, bh / img.height)
-      const w = img.width * s
-      const h = img.height * s
-      ctx.shadowColor = 'rgb(0 0 0 / 0.18)'
-      ctx.shadowBlur = width * 0.02
-      ctx.shadowOffsetY = width * 0.012
-      ctx.drawImage(img, slot.x * width - w / 2, slot.y * height - h / 2, w, h)
+      const w = BASE_WIDTH * layer.scale * width
+      const h = (w * img.height) / img.width
+      ctx.save()
+      ctx.translate(layer.x * width, layer.y * height)
+      ctx.rotate((layer.rotation * Math.PI) / 180)
+      if (item.cutout) {
+        ctx.shadowColor = 'rgb(0 0 0 / 0.18)'
+        ctx.shadowBlur = width * 0.02
+        ctx.shadowOffsetY = width * 0.012
+      }
+      ctx.drawImage(img, -w / 2, -h / 2, w, h)
+      ctx.restore()
     } catch {
-      // A piece that can't be decoded is left out of the preview
+      // A piece that can't be decoded is left out
     }
   }
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
 }
+
+/** Stored preview for an outfit made in Mix & Match. */
+export async function renderOutfitPreview(items: Item[], width = 600): Promise<Blob | null> {
+  return renderLayers(items, await layersForOutfit(items, []), { width })
+}
+
+/** Background for shared images: the light porcelain of the app */
+export const SHARE_BACKGROUND = '#eeeef2'
