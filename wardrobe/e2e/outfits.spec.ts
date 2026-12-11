@@ -70,6 +70,50 @@ test('lays out an outfit on the canvas and saves it', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test('dresses the model, swapping a piece for another of its kind', async ({ page }) => {
+  const errors = watchErrors(page)
+  await seed(page, { outfits: false })
+  await tab(page, 'Create')
+  await page.getByRole('tab', { name: 'Canvas' }).click()
+  const model = page.getByRole('button', { name: 'Model' })
+  await expect(model).toHaveAttribute('aria-pressed', 'true')
+  for (const name of ['Blue Jeans', 'White Sneakers', 'White Tee'])
+    await page.getByRole('button', { name: `Add ${name}` }).click()
+  await expect(page.locator('[data-layer]')).toHaveCount(3)
+  // A second top takes the first one's place on the model
+  await page.getByRole('button', { name: 'Add Navy Tee' }).click()
+  await expect(page.locator('[data-layer]')).toHaveCount(3)
+  await expect(page.getByRole('button', { name: 'Add White Tee' })).toBeVisible()
+  // The top hangs above the trousers, the shoes stand below them
+  const ys = await page
+    .locator('[data-layer]')
+    .evaluateAll((els) =>
+      Object.fromEntries(els.map((e) => [e.getAttribute('data-layer'), e.getBoundingClientRect().top])),
+    )
+  expect(ys['item-1']).toBeLessThan(ys['item-2'])
+  expect(ys['item-2']).toBeLessThan(ys['item-4'])
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('button', { name: 'Save Outfit' }).click()
+  await expect(page.getByRole('status')).toContainText('Saved')
+  const figure = await page.evaluate(async () => {
+    const r = indexedDB.open('wardrobe')
+    await new Promise((res) => (r.onsuccess = res))
+    const all: { figure?: boolean }[] = await new Promise((res) => {
+      const q = r.result.transaction('outfits').objectStore('outfits').getAll()
+      q.onsuccess = () => res(q.result)
+    })
+    r.result.close()
+    return all.map((o) => o.figure)
+  })
+  expect(figure).toEqual([true])
+
+  // Off: pieces are laid out freely again
+  await model.click()
+  await expect(model).toHaveAttribute('aria-pressed', 'false')
+  expect(errors).toEqual([])
+})
+
 test('dresses for the weather', async ({ page, context }) => {
   const errors = watchErrors(page)
   await context.grantPermissions(['geolocation'])

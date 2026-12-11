@@ -11,15 +11,18 @@ import { LayersView } from './LayerView'
 export function OutfitCollage({
   items,
   layers,
+  figure,
   className = '',
 }: {
   items: Item[]
   layers?: CanvasLayer[]
+  /** Show the mannequin behind a canvas arrangement */
+  figure?: boolean
   className?: string
 }) {
   const { aspects, ready } = useAspects(items)
   const live = layers?.filter((l) => items.some((i) => i.id === l.itemId))
-  if (live?.length) return <LayersView layers={live} items={items} />
+  if (live?.length) return <LayersView layers={live} items={items} figure={figure} />
   // Sizes depend on each photo's shape, so wait for them rather than jump
   const slots = flatLay(items, aspects)
   return (

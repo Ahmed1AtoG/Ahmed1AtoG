@@ -18,7 +18,11 @@ function OutfitCard({ outfit, pieces, onOpen }: { outfit: Outfit; pieces: Item[]
       className="press flex flex-col text-left"
     >
       <div className="tile w-full p-2.5">
-        <OutfitCollage items={pieces} layers={outfit.mode === 'canvas' ? outfit.layers : undefined} />
+        <OutfitCollage
+          items={pieces}
+          layers={outfit.mode === 'canvas' ? outfit.layers : undefined}
+          figure={outfit.figure}
+        />
       </div>
       <div className="px-1.5 pt-2">
         <div className="truncate text-[15px] leading-5 font-semibold">{outfit.name}</div>

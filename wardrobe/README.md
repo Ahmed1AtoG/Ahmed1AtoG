@@ -63,6 +63,12 @@ undone. Layers are `{itemId, x, y, scale, rotation, z}` in board fractions (`src
 at true size. Outfits saved from the canvas keep their layers and reopen for editing; **Share** renders a
 1080×1350 PNG.
 
+**Model** (on by default) dresses a plain mannequin, like a paper doll (`src/lib/figure.ts`,
+`src/ui/Figure.tsx`): each tapped piece snaps to where it's worn at a size that fits the body (a top
+hangs from the shoulders, trousers from the waist, shoes stand on the floor), replaces a piece of the
+same kind (a dress replaces a top and bottom), and slides into the stack by how it's worn. Pieces can
+still be moved and resized by hand. Outfits remember the model (`figure`) in cards, previews and shares.
+
 Flat-lays size each piece by its real-world width (`LAID_WIDTH` in `src/lib/flatlay.ts`) and its photo's
 shape, so a shirt is wider than a pair of shorts whatever the photos' framing.
 

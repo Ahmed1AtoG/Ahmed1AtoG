@@ -1,5 +1,6 @@
 import type { CanvasLayer, Item } from '../data/types'
 import { BASE_WIDTH } from '../lib/canvas'
+import { Figure } from './Figure'
 import { ItemImage } from './ItemImage'
 
 /** One piece placed on a canvas: centered at (x, y), sized from the canvas width, rotated. */
@@ -25,9 +26,10 @@ export function LayerView({ layer, item, selected }: { layer: CanvasLayer; item:
 }
 
 /** Read-only canvas, for gallery cards and the outfit sheet. */
-export function LayersView({ layers, items }: { layers: CanvasLayer[]; items: Item[] }) {
+export function LayersView({ layers, items, figure }: { layers: CanvasLayer[]; items: Item[]; figure?: boolean }) {
   return (
-    <div className="relative aspect-[4/5] w-full">
+    <div className="relative isolate aspect-[4/5] w-full">
+      {figure && <Figure />}
       {layers.map((l) => {
         const item = items.find((i) => i.id === l.itemId)
         return item ? <LayerView key={l.itemId} layer={l} item={item} /> : null

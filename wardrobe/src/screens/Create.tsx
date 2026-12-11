@@ -152,6 +152,7 @@ function SaveSheet({
   onClose,
   pieces,
   layers,
+  figure,
   onSaved,
 }: {
   open: boolean
@@ -159,6 +160,8 @@ function SaveSheet({
   pieces: Item[]
   /** Canvas arrangement; absent for Mix & Match */
   layers?: CanvasLayer[]
+  /** Canvas pieces dressed on the mannequin */
+  figure?: boolean
   onSaved?: (id: string) => void
 }) {
   const { setTab, selectOutfit, showToast } = useUI()
@@ -175,12 +178,15 @@ function SaveSheet({
   const save = async () => {
     if (!value.trim() || saving) return
     setSaving(true)
-    const preview = await (layers ? renderLayers(pieces, layers) : renderOutfitPreview(pieces)).catch(() => null)
+    const preview = await (layers ? renderLayers(pieces, layers, { figure }) : renderOutfitPreview(pieces)).catch(
+      () => null,
+    )
     const outfit = await repo.addOutfit({
       name: value.trim(),
       itemIds: pieces.map((p) => p.id),
       mode: layers ? 'canvas' : 'rows',
       layers: layers ?? [],
+      ...(layers && figure ? { figure: true } : {}),
       preview,
       tags: [],
     })
@@ -217,7 +223,7 @@ function SaveSheet({
       }
     >
       <div className="tile mx-auto mb-5 w-full max-w-[240px] p-3">
-        <OutfitCollage items={pieces} layers={layers} />
+        <OutfitCollage items={pieces} layers={layers} figure={figure} />
       </div>
       <Section label="Name">
         <TextField label="Outfit name" value={value} onChange={setName} placeholder="e.g. Friday office" />
@@ -252,7 +258,11 @@ export function CreateScreen({ hidden }: { hidden: boolean }) {
   const saved = !!outfits?.some((o) => sameSet(o.itemIds, ids))
 
   const shareCanvas = async () => {
-    const blob = await renderLayers(canvasPieces, canvas.layers, { width: 1080, background: SHARE_BACKGROUND })
+    const blob = await renderLayers(canvasPieces, canvas.layers, {
+      width: 1080,
+      background: SHARE_BACKGROUND,
+      figure: canvas.figure,
+    })
     if (blob)
       await shareFile(new File([blob], imageFileName(editing?.name ?? 'outfit'), { type: 'image/png' }), 'Outfit')
   }
@@ -260,11 +270,12 @@ export function CreateScreen({ hidden }: { hidden: boolean }) {
   const saveCanvas = async () => {
     if (!canvasPieces.length) return
     if (!editing) return setCanvasSaveOpen(true)
-    const preview = await renderLayers(canvasPieces, canvas.layers).catch(() => null)
+    const preview = await renderLayers(canvasPieces, canvas.layers, { figure: canvas.figure }).catch(() => null)
     await repo.updateOutfit(editing.id, {
       itemIds: canvasPieces.map((p) => p.id),
       layers: canvas.layers,
       mode: 'canvas',
+      figure: canvas.figure,
       preview,
     })
     showToast({
@@ -405,6 +416,7 @@ export function CreateScreen({ hidden }: { hidden: boolean }) {
         onClose={() => setCanvasSaveOpen(false)}
         pieces={canvasPieces}
         layers={canvas.layers}
+        figure={canvas.figure}
         onSaved={(id) => canvas.load(canvas.layers, id)}
       />
     </>

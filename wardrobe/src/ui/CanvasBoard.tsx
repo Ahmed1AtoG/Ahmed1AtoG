@@ -2,6 +2,7 @@ import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } fr
 import type { CanvasLayer, Item } from '../data/types'
 import { clampLayer, drag, normalizeAngle, pinch, type Point } from '../lib/canvas'
 import { useCanvas } from '../state/canvas'
+import { Figure } from './Figure'
 import { LayerView } from './LayerView'
 
 type Gesture =
@@ -15,7 +16,7 @@ type Gesture =
  * Keyboard: arrows move, + and − resize, [ and ] turn, Delete removes.
  */
 export function CanvasBoard({ items, empty }: { items: Item[]; empty: React.ReactNode }) {
-  const { layers, selectedId, select, update, checkpoint, remove } = useCanvas()
+  const { layers, selectedId, select, update, checkpoint, remove, figure } = useCanvas()
   const ref = useRef<HTMLDivElement>(null)
   const pointers = useRef(new Map<number, Point>())
   const gesture = useRef<Gesture | null>(null)
@@ -153,10 +154,10 @@ export function CanvasBoard({ items, empty }: { items: Item[]; empty: React.Reac
       className="tile relative isolate mx-auto aspect-[4/5] touch-none overflow-hidden select-none focus-visible:outline-offset-4"
       // As wide as the screen allows while the tray and tab bar still fit below it
       style={{
-        width:
-          'min(100%, calc((100dvh - 300px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 0.8))',
+        width: 'min(100%, calc((100dvh - 300px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 0.8))',
       }}
     >
+      {figure && <Figure />}
       {layers.map((l) => {
         const item = items.find((i) => i.id === l.itemId)
         return item ? <LayerView key={l.itemId} layer={l} item={item} selected={l.itemId === selectedId} /> : null
