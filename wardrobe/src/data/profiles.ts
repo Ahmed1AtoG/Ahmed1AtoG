@@ -102,7 +102,7 @@ export function switchProfile(id: string, reload = () => window.location.reload(
 export async function deleteProfile(id: string) {
   if (id === state.activeId || id === DEFAULT_ID) throw new Error("This closet can't be deleted")
   write({ ...state, profiles: state.profiles.filter((p) => p.id !== id) })
-  for (const k of ['wardrobe-builder', 'wardrobe-canvas']) localStorage.removeItem(k + storageSuffix(id))
+  for (const k of ['wardrobe-builder', 'wardrobe-canvas', 'wardrobe-backup-snooze']) localStorage.removeItem(k + storageSuffix(id))
   await new Promise<void>((res) => {
     const r = indexedDB.deleteDatabase(dbNameFor(id))
     r.onsuccess = r.onerror = r.onblocked = () => res()

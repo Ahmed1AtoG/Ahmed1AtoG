@@ -1,15 +1,15 @@
 import { useRef, useState } from 'react'
 import { useItems, useOutfits } from '../data/hooks'
 import { repo } from '../data/repository'
-import { BackupError, backupFileName, decodeBackup, encodeBackup } from '../lib/backup'
-import { shareFile } from '../lib/share'
+import { BackupError, decodeBackup } from '../lib/backup'
+import { useBackup } from '../lib/useBackup'
 import { useStorageStatus } from '../lib/storage'
 import { useUI } from '../state/ui'
 import { ListGroup, ListRow, SegmentedControl } from '../ui/Controls'
 import { Screen } from '../ui/Screen'
 import { ModelSettings } from './ModelSettings'
 import { ProfileSettings } from './ProfileSettings'
-import { activeProfile, markBackedUp, useProfiles } from '../data/profiles'
+import { useProfiles } from '../data/profiles'
 
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
@@ -28,30 +28,14 @@ export function SettingsScreen({ hidden }: { hidden: boolean }) {
   const outfits = useOutfits()
   const storage = useStorageStatus()
   const fileRef = useRef<HTMLInputElement>(null)
-  const [busy, setBusy] = useState(false)
-
-  const backUp = async () => {
-    if (busy) return
-    setBusy(true)
-    try {
-      const name = activeProfile().name
-      const text = await encodeBackup(await repo.snapshot(), Date.now(), name)
-      const file = new File([text], backupFileName(new Date(), name), { type: 'application/json' })
-      if ((await shareFile(file, 'Wardrobe backup')) === 'shared') {
-        markBackedUp(activeId)
-        showToast({ text: 'Backup file created' })
-      }
-    } catch (err) {
-      console.error(err)
-      showToast({ text: "The backup couldn't be created. Try again.", error: true })
-    } finally {
-      setBusy(false)
-    }
-  }
+  const [restoring, setRestoring] = useState(false)
+  const backup = useBackup()
+  const busy = restoring || backup.busy
+  const backUp = backup.backUp
 
   const restore = async (file: File | undefined) => {
     if (!file) return
-    setBusy(true)
+    setRestoring(true)
     try {
       const r = await repo.merge(decodeBackup(await file.text()))
       showToast({
@@ -70,7 +54,7 @@ export function SettingsScreen({ hidden }: { hidden: boolean }) {
         error: true,
       })
     } finally {
-      setBusy(false)
+      setRestoring(false)
       if (fileRef.current) fileRef.current.value = ''
     }
   }
@@ -142,7 +126,7 @@ export function SettingsScreen({ hidden }: { hidden: boolean }) {
         />
       </ListGroup>
 
-      <p className="text-center text-[13px] text-label-2">Wardrobe 0.7.0</p>
+      <p className="text-center text-[13px] text-label-2">Wardrobe 0.7.1</p>
     </Screen>
   )
 }

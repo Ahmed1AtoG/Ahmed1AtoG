@@ -6,6 +6,7 @@ import { CATEGORIES } from '../data/types'
 import { activeFilterCount, applyFilter, CATEGORY_LABEL } from '../lib/filter'
 import { useUI } from '../state/ui'
 import { EmptyState, PrimaryButton } from '../ui/Controls'
+import { BackupReminder } from '../ui/BackupReminder'
 import { Icon } from '../ui/Icon'
 import { ItemTile } from '../ui/ItemTile'
 import { Screen } from '../ui/Screen'
@@ -30,6 +31,7 @@ export function ClosetScreen({ hidden }: { hidden: boolean }) {
 
   const header = hasItems && (
     <div className="mb-5 space-y-3">
+      <BackupReminder />
       <div className="flex gap-2">
         <label className="glass flex flex-1 items-center gap-2 rounded-full px-3.5 py-[9px] text-label-2">
           <Icon name="search" size={18} />
