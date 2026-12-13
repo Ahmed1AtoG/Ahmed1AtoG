@@ -4,8 +4,8 @@ const DAY = 864e5
 export const REMIND_AFTER = 14 * DAY
 /** A closet never backed up: remind once its first piece is this old */
 export const FIRST_REMINDER = 3 * DAY
-/** "Later" puts the reminder off this long */
-export const SNOOZE = 7 * DAY
+/** "Later" puts the reminder off this many days */
+export const SNOOZE_DAYS = 7
 
 export interface BackupState {
   now: number

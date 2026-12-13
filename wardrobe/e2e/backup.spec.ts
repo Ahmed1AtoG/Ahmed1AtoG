@@ -68,12 +68,19 @@ test('reminds to back up an old closet, and can be put off', async ({ page }) =>
   // Later: gone, and still gone after a reload
   await reminder.getByRole('button', { name: 'Later' }).click()
   await expect(reminder).toBeHidden()
+  const snooze = await page.evaluate(() => localStorage.getItem('wardrobe-backup-snooze'))
+  expect(Math.round((new Date(snooze + 'T12:00').getTime() - Date.now()) / 864e5)).toBeGreaterThanOrEqual(6)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Closet' })).toBeVisible()
   await expect(reminder).toBeHidden()
 
   // Once the snooze runs out it's back, and backing up from it clears it
-  await page.evaluate(() => localStorage.setItem('wardrobe-backup-snooze', String(Date.now() - 1)))
+  await page.evaluate(() => {
+    const d = new Date()
+    d.setDate(d.getDate() - 1)
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    localStorage.setItem('wardrobe-backup-snooze', key)
+  })
   await page.reload()
   await expect(reminder).toBeVisible()
   const download = page.waitForEvent('download')

@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useItems, useOutfits, useWears } from '../data/hooks'
 import { activeProfileId, storageSuffix, useProfiles } from '../data/profiles'
-import { agoLabel, backupDue, SNOOZE } from '../lib/backupReminder'
+import { agoLabel, backupDue, SNOOZE_DAYS } from '../lib/backupReminder'
 import { useBackup } from '../lib/useBackup'
-import { parseDay } from '../lib/stats'
+import { dayKey, parseDay } from '../lib/stats'
 import { useToday } from '../lib/useToday'
 import { Icon } from './Icon'
 
@@ -18,9 +18,13 @@ export function BackupReminder() {
   const outfits = useOutfits()
   const wears = useWears()
   const { backUp, busy } = useBackup()
-  const [snoozedUntil, setSnoozedUntil] = useState(() => Number(localStorage.getItem(snoozeKey())) || null)
+  // "Later" lasts until a calendar day (YYYY-MM-DD), matching the day-precision clock below
+  const [snoozeDay, setSnoozeDay] = useState(() => localStorage.getItem(snoozeKey()))
   // Day precision is plenty, and keeps renders pure: noon today, refreshed when the day changes
-  const now = parseDay(useToday()).getTime() + 12 * 3600e3
+  const today = useToday()
+  const now = parseDay(today).getTime() + 12 * 3600e3
+  const snoozedUntil =
+    snoozeDay && /^\d{4}-\d{2}-\d{2}$/.test(snoozeDay) ? parseDay(snoozeDay).getTime() + 12 * 3600e3 : null
 
   if (!items || !outfits || !wears) return null
   const due = backupDue({
@@ -33,9 +37,10 @@ export function BackupReminder() {
   if (!due) return null
 
   const later = () => {
-    const until = Date.now() + SNOOZE
-    localStorage.setItem(snoozeKey(), String(until))
-    setSnoozedUntil(until)
+    const until = parseDay(today)
+    until.setDate(until.getDate() + SNOOZE_DAYS)
+    localStorage.setItem(snoozeKey(), dayKey(until))
+    setSnoozeDay(dayKey(until))
   }
 
   return (
