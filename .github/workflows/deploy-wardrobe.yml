@@ -4,6 +4,9 @@ on:
   push:
     branches: [claude/inspiring-curie-uapb2r, claude/festive-hawking-4oksp2]
     paths: ['wardrobe/**', '.github/workflows/deploy-wardrobe.yml']
+  # Test every pull request, whatever branch it comes from (only the default branch deploys)
+  pull_request:
+    paths: ['wardrobe/**', '.github/workflows/deploy-wardrobe.yml']
   workflow_dispatch:
 
 permissions:
@@ -68,7 +71,7 @@ jobs:
   # other branches just build and test
   deploy:
     needs: [build, e2e]
-    if: github.ref_name == github.event.repository.default_branch
+    if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     environment:
       name: github-pages
